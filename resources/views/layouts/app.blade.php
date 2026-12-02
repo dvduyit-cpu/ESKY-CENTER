@@ -51,6 +51,10 @@
         <div class="sidebar-label">Công việc</div>
         <nav class="sidebar-nav nav flex-column">
             <a class="nav-link {{ request()->routeIs('plans.*') ? 'active' : '' }}" href="{{ route('plans.index') }}"><i class="bi bi-calendar2-week-fill"></i> Kế hoạch & lịch làm việc</a>
+            @if($me->allowed('teaching_schedules'))
+            <a class="nav-link {{ request()->routeIs('teaching-schedules.personal') || (request()->routeIs('teaching-schedules.index') && !$me->isRegistrar()) ? 'active' : '' }}" href="{{ route('teaching-schedules.personal') }}"><i class="bi bi-calendar3"></i> Lịch dạy cá nhân</a>
+            @if($me->isRegistrar())<a class="nav-link {{ request()->routeIs('teaching-schedules.index') ? 'active' : '' }}" href="{{ route('teaching-schedules.index') }}"><i class="bi bi-calendar2-plus"></i> Sắp lịch dạy</a>@endif
+            @endif
             @if($me->allowed('work_tasks'))<a class="nav-link {{ request()->routeIs('tasks.*') ? 'active' : '' }}" href="{{ route('tasks.index') }}"><i class="bi bi-list-check"></i> Giao & theo dõi công việc</a>@endif
             @if($me->allowed('administration') && $showWeeklyReportMenu)<a class="nav-link {{ request()->routeIs('administration.weekly.*') ? 'active' : '' }}" href="{{ route('administration.weekly.index') }}"><i class="bi bi-calendar2-check"></i> Báo cáo tuần</a>@endif
             @if($me->allowed('administration'))<a class="nav-link {{ request()->routeIs('administration.documents.*') ? 'active' : '' }}" href="{{ route('administration.documents.index') }}"><i class="bi bi-archive"></i> Lưu trữ văn thư</a>@endif

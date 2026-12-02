@@ -70,6 +70,7 @@ class ProductionBootstrapSeeder extends Seeder
                 ['language_targets', 'Chỉ tiêu trung tâm theo tháng', 'bi-bullseye', 28],
                 ['roles', 'Vai trò & quyền', 'bi-shield-lock', 30],
                 ['teacher_classes', 'Lớp giảng dạy & điểm', 'bi-easel', 31],
+                ['teaching_schedules', 'Lịch dạy', 'bi-calendar3', 32],
                 ['teaching_load_management', 'Tổng hợp giờ dạy', 'bi-kanban', 32],
                 ['kpis', 'Chỉ tiêu KPI', 'bi-bullseye', 40],
                 ['courses', 'Khóa học', 'bi-book', 50],
@@ -152,6 +153,11 @@ class ProductionBootstrapSeeder extends Seeder
     {
         $none = ['can_view' => false, 'can_create' => false, 'can_update' => false, 'can_delete' => false, 'can_export' => false];
         $all = ['can_view' => true, 'can_create' => true, 'can_update' => true, 'can_delete' => true, 'can_export' => true];
+
+        if ($module === 'teaching_schedules') {
+            $manage = in_array($role, ['admin', 'staff'], true);
+            return array_replace($none, ['can_view' => true, 'can_create' => $manage, 'can_update' => $manage, 'can_delete' => $manage]);
+        }
 
         if ($role === 'admin') {
             if ($module === 'work_tasks') {
