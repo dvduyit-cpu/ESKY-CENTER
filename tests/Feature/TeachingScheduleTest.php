@@ -527,4 +527,27 @@ class TeachingScheduleTest extends TestCase
         $this->actingAs($this->account('staff',true));TeachingSchedule::create($this->payload());
         $this->post(route('teaching-schedules.publish'),['week'=>'2026-12-02','recipients'=>'one@example.test'])->assertSessionHasErrors('recipients')->assertSessionMissing('success');
     }
+
+    public function test_missing_server_fonts_show_actionable_pdf_error_instead_of_500(): void
+    {
+        config(['teaching_schedules.font_directory' => storage_path('framework/testing-missing-fonts')]);
+        $this->actingAs($this->account('staff', true));
+        $parameters = ['week' => '2026-12-02', 'month' => '2026-12', 'view' => 'calendar'];
+        $this->get(route('teaching-schedules.pdf', $parameters))
+            ->assertStatus(422)->assertSee('times.ttf')->assertSee('timesbd.ttf')
+            ->assertSee(route('teaching-schedules.index', $parameters));
+        $this->getJson(route('teaching-schedules.pdf', $parameters))
+            ->assertStatus(422)->assertJsonStructure(['message']);
+    }
+
+    public function test_missing_server_fonts_prevent_publication_without_sending_mail(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        config(['teaching_schedules.font_directory' => storage_path('framework/testing-missing-fonts')]);
+        TeachingSchedule::create($this->payload());
+        $this->actingAs($this->account('staff', true));
+        $this->post(route('teaching-schedules.publish'), ['week' => '2026-12-02', 'recipients' => 'one@example.test'])
+            ->assertRedirect()->assertSessionHasErrors('recipients')->assertSessionMissing('success');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+    }
 }

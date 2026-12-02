@@ -4,27 +4,45 @@ namespace App\Support;
 
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use App\Exceptions\TeachingSchedulePdfException;
 
 class TeachingSchedulePdf
 {
     public function render(array $data): string
     {
+        try {
+            return $this->renderDocument($data);
+        } catch (TeachingSchedulePdfException $exception) {
+            throw $exception;
+        } catch (\Throwable $exception) {
+            throw new TeachingSchedulePdfException('Không tạo được PDF trên máy chủ. Chạy php artisan teaching-schedules:check-pdf để kiểm tra font, thư viện và quyền ghi cache.', 0, $exception);
+        }
+    }
+
+    private function renderDocument(array $data): string
+    {
         $options = new Options();
         $fontDirectory = $this->fontDirectory();
-        $cacheDirectory = storage_path('framework/teaching-schedule-fonts');
-        \Illuminate\Support\Facades\File::ensureDirectoryExists($cacheDirectory);
+        $cacheDirectory = $this->cacheDirectory();
+        try {
+            \Illuminate\Support\Facades\File::ensureDirectoryExists($cacheDirectory);
+        } catch (\Throwable $exception) {
+            throw new TeachingSchedulePdfException('Không tạo được thư mục cache PDF. Cấp quyền ghi cho storage/framework/teaching-schedule-fonts và chạy lại.', 0, $exception);
+        }
+        if (! is_writable($cacheDirectory)) throw new TeachingSchedulePdfException('Thư mục cache PDF không có quyền ghi. Cấp quyền ghi cho storage/framework/teaching-schedule-fonts.');
         $options->set('fontDir', $cacheDirectory);
         $options->set('fontCache', $cacheDirectory);
+        $options->set('tempDir', $cacheDirectory);
         $options->set('defaultFont', 'Times New Roman');
         $options->set('isRemoteEnabled', false);
         $options->set('isFontSubsettingEnabled', true);
         $options->setChroot([public_path(), $fontDirectory, $cacheDirectory]);
         $pdf = new Dompdf($options);
         foreach (['times.ttf' => ['normal', 'normal'], 'timesbd.ttf' => ['bold', 'normal']] as $file => [$weight, $style]) {
-            $path = str_replace('\\', '/', $fontDirectory.'/'.$file);
+            $path = str_replace('\\', '/', $this->fontFile($fontDirectory, $file));
             $source = 'file://'.$path;
             if (! $pdf->getFontMetrics()->registerFont(['family' => 'Times New Roman', 'weight' => $weight, 'style' => $style], $source)) {
-                throw new \RuntimeException('Không nạp được font Times New Roman cho PDF.');
+                throw new TeachingSchedulePdfException('Không nạp được font Times New Roman. Kiểm tra hai tệp times.ttf, timesbd.ttf và quyền ghi cache PDF; chạy php artisan teaching-schedules:check-pdf.');
             }
         }
         $pdf->loadHtml(view('teaching-schedules.document', $data + ['pdf' => true])->render(), 'UTF-8');
@@ -33,18 +51,37 @@ class TeachingSchedulePdf
         return $pdf->output();
     }
 
-    private function fontDirectory(): string
+    public function cacheDirectory(): string
     {
-        $directories = array_filter([
-            config('teaching_schedules.font_directory'),
+        // Never reuse generated font caches uploaded from a different server/OS.
+        $environment = strtolower(PHP_OS_FAMILY).'-'.substr(hash('sha256', base_path()), 0, 10);
+        return storage_path('framework/teaching-schedule-fonts/'.$environment);
+    }
+
+    public function fontDirectory(): string
+    {
+        $configured = config('teaching_schedules.font_directory');
+        if ($configured && ! preg_match('~^(?:[A-Za-z]:[\\\\/]|/)~', $configured)) $configured = base_path($configured);
+        $directories = $configured ? [$configured] : array_filter([
+            storage_path('app/fonts/times-new-roman'),
             public_path('fonts/times-new-roman'),
             PHP_OS_FAMILY === 'Windows' ? (getenv('WINDIR') ?: 'C:/Windows').'/Fonts' : null,
             '/usr/share/fonts/truetype/msttcorefonts',
         ]);
         foreach ($directories as $directory) {
-            if (is_file($directory.'/times.ttf') && is_file($directory.'/timesbd.ttf')) return $directory;
+            if ($this->fontFile($directory, 'times.ttf') && $this->fontFile($directory, 'timesbd.ttf')) return $directory;
         }
-        throw new \RuntimeException('Máy chủ cần font times.ttf và timesbd.ttf. Cấu hình TEACHING_SCHEDULE_FONT_DIR trỏ tới thư mục Times New Roman.');
+        throw new TeachingSchedulePdfException('Chưa tìm thấy font Times New Roman. Upload times.ttf và timesbd.ttf vào public/fonts/times-new-roman hoặc storage/app/fonts/times-new-roman, rồi chạy php artisan optimize:clear. Nếu đã đặt TEACHING_SCHEDULE_FONT_DIR, kiểm tra đúng đường dẫn và quyền đọc.');
+    }
+
+    private function fontFile(string $directory, string $filename): ?string
+    {
+        // Shared hosts can restrict system directories with open_basedir.
+        if (@is_file($directory.'/'.$filename) && @is_readable($directory.'/'.$filename)) return $directory.'/'.$filename;
+        foreach (@scandir($directory) ?: [] as $entry) {
+            if (strcasecmp($entry, $filename) === 0 && @is_file($directory.'/'.$entry) && @is_readable($directory.'/'.$entry)) return $directory.'/'.$entry;
+        }
+        return null;
     }
 
     public function filename(array $data): string

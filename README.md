@@ -108,3 +108,22 @@ Việc quy đổi được cộng dồn theo kỳ báo cáo được chọn.
 - Báo cáo tháng: dùng chỉ tiêu tháng.
 - Báo cáo quý: nếu có chỉ tiêu tháng trong quý thì cộng 3 tháng; nếu không có thì dùng chỉ tiêu quý.
 - Báo cáo năm: cộng chỉ tiêu tháng hoặc quý; nếu không có thì dùng chỉ tiêu năm.
+
+## PDF và phát hành lịch dạy trên server
+
+Hai chức năng tải PDF và phát hành email cùng dùng Dompdf và font Times New Roman.
+Máy Windows có thể dùng font hệ thống, nhưng khi upload lên Linux cần chuẩn bị font riêng:
+
+1. Đặt hai tệp font Times New Roman `times.ttf`, `timesbd.ttf` vào `storage/app/fonts/times-new-roman/` trên server. Dùng các tệp font mà đơn vị có quyền sử dụng. Nếu đặt ở thư mục khác, cấu hình `TEACHING_SCHEDULE_FONT_DIR` trong `.env` (đường dẫn tuyệt đối hoặc tương đối từ thư mục dự án).
+2. Cài dependency từ `composer.lock` bằng `composer install --no-dev --optimize-autoloader`. Đảm bảo PHP chạy website có các extension `dom`, `mbstring`, `fileinfo`.
+3. Cấp quyền đọc font và quyền ghi `storage/`, `bootstrap/cache/` cho tài khoản PHP chạy website. Không upload cache font sinh trên máy Windows sang server.
+4. Chạy tại thư mục dự án:
+
+```sh
+php artisan optimize:clear
+php artisan teaching-schedules:check-pdf
+```
+
+Lệnh kiểm tra tạo PDF mẫu trong bộ nhớ, không gửi email và không đổi dữ liệu. Nếu báo thiếu font hoặc không ghi được cache, sửa theo thông báo rồi chạy lại. Nếu CLI kiểm tra thành công nhưng website vẫn lỗi, kiểm tra phiên bản PHP, extension và quyền thư mục của PHP-FPM/hosting vì chúng có thể khác PHP CLI.
+
+Để phát hành email, cấu hình mailer gửi thật (ví dụ `MAIL_MAILER=smtp`) cùng thông tin SMTP và `MAIL_FROM_ADDRESS` hợp lệ, sau đó chạy `php artisan optimize:clear`. Mailer `log`/`array` không gửi email. Nếu vẫn lỗi, kiểm tra bản ghi mới nhất trong `storage/logs/laravel.log` (hoặc kênh log đã cấu hình); không bật `APP_DEBUG` trên website công khai.

@@ -5,6 +5,7 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/framework/teaching-schedule-fonts/
 /vendor
 .env
 .env.backup

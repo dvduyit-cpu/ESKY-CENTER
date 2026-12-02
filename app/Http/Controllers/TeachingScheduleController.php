@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use App\Mail\TeachingSchedulePublished;
 use App\Support\TeachingSchedulePdf;
+use App\Exceptions\TeachingSchedulePdfException;
 
 class TeachingScheduleController extends Controller
 {
@@ -71,7 +72,14 @@ class TeachingScheduleController extends Controller
     public function downloadPdf(Request $request, TeachingSchedulePdf $pdf)
     {
         $data = $this->pageData($request, $request->routeIs('teaching-schedules.personal.*'));
-        return response($pdf->render($data))->header('Content-Type', 'application/pdf')
+        try {
+            $bytes = $pdf->render($data);
+        } catch (TeachingSchedulePdfException $exception) {
+            report($exception);
+            if ($request->expectsJson()) return response()->json(['message'=>$exception->getMessage()], 422);
+            return response()->view('teaching-schedules.pdf-error', ['message'=>$exception->getMessage(), 'returnUrl'=>route($data['indexRoute'], $request->only(['week','month','view','teacher','teacher_name','all']))], 422)->header('Cache-Control', 'private, no-store');
+        }
+        return response($bytes)->header('Content-Type', 'application/pdf')
             ->header('Content-Disposition', 'attachment; filename="'.$pdf->filename($data).'"')
             ->header('Cache-Control', 'private, no-store');
     }
@@ -90,7 +98,12 @@ class TeachingScheduleController extends Controller
         if (! Mail::isFake() && in_array($transport, ['log','array',null], true)) {
             throw ValidationException::withMessages(['recipients' => 'Chưa cấu hình dịch vụ gửi email. Vui lòng cấu hình SMTP trước khi phát hành; bạn vẫn có thể tải PDF.']);
         }
-        $attachment = $pdf->render($data);
+        try {
+            $attachment = $pdf->render($data);
+        } catch (TeachingSchedulePdfException $exception) {
+            report($exception);
+            throw ValidationException::withMessages(['recipients'=>$exception->getMessage().' Chưa gửi email.']);
+        }
         try {
             Mail::to(config('mail.from.address'))->bcc($recipients)->send(new TeachingSchedulePublished($attachment, $pdf->filename($data), $pdf->periodLabel($data)));
         } catch (\Throwable $exception) {
