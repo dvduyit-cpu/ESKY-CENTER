@@ -38,6 +38,25 @@ class TeachingSchedulePdf
         $options->set('isFontSubsettingEnabled', true);
         $options->setChroot([public_path(), $fontDirectory, $cacheDirectory]);
         $pdf = new Dompdf($options);
+        // Collapsed cell borders can be open where a merged date crosses a page.
+        // Close each rendered table fragment using its actual cell bounds.
+        $tableBounds = null;
+        $pdf->setCallbacks([
+            ['event' => 'end_frame', 'f' => function ($frame) use (&$tableBounds): void {
+                if (! in_array($frame->get_node()->nodeName, ['th', 'td'], true)) return;
+                [$x, $y, $width, $height] = $frame->get_border_box();
+                $tableBounds = $tableBounds === null
+                    ? [$x, $y, $x + $width, $y + $height]
+                    : [min($tableBounds[0], $x), min($tableBounds[1], $y), max($tableBounds[2], $x + $width), max($tableBounds[3], $y + $height)];
+            }],
+            ['event' => 'end_page_render', 'f' => function ($frame, $canvas) use (&$tableBounds): void {
+                if ($tableBounds !== null) {
+                    [$left, $top, $right, $bottom] = $tableBounds;
+                    $canvas->rectangle($left, $top, $right - $left, $bottom - $top, [0, 0, 0], 0.75);
+                }
+                $tableBounds = null;
+            }],
+        ]);
         foreach (['times.ttf' => ['normal', 'normal'], 'timesbd.ttf' => ['bold', 'normal']] as $file => [$weight, $style]) {
             $path = str_replace('\\', '/', $this->fontFile($fontDirectory, $file));
             $source = 'file://'.$path;

@@ -28,12 +28,12 @@ class TeachingScheduleController extends Controller
         $request->validate(['week' => 'nullable|date_format:Y-m-d', 'month' => 'nullable|date_format:Y-m', 'view' => ['nullable', Rule::in(['table','calendar'])], 'teacher' => 'nullable|integer', 'teacher_name' => 'nullable|string|max:255', 'all' => 'nullable|boolean']);
         $viewMode = $request->input('view', 'table');
         $current = Carbon::parse($request->filled('month') ? $request->input('month').'-01' : $request->input('week', now()->toDateString()))->startOfMonth();
-        $start = Carbon::parse($request->input('week', $current->isSameMonth(now()) ? now()->toDateString() : $current->toDateString()))->startOfWeek();
+        $start = Carbon::parse($request->input('week', $current->isSameMonth(now()) ? now()->toDateString() : $current->toDateString()))->startOfWeek(Carbon::MONDAY);
         $canManage = ! $personalPage && $request->user()->isRegistrar();
         $showAll = ! $canManage && $request->boolean('all');
         $personalSchedule = ! $canManage && ! $showAll;
-        $rangeStart = $viewMode === 'calendar' ? $current->copy()->startOfWeek() : $start->copy();
-        $rangeEnd = $viewMode === 'calendar' ? $current->copy()->endOfMonth()->endOfWeek() : $start->copy()->addDays(6);
+        $rangeStart = $viewMode === 'calendar' ? $current->copy()->startOfWeek(Carbon::MONDAY) : $start->copy();
+        $rangeEnd = $viewMode === 'calendar' ? $current->copy()->endOfMonth()->endOfWeek(Carbon::SUNDAY) : $start->copy()->addDays(6);
         $schedules = TeachingSchedule::with(['languageClass', 'teacher'])
             ->whereDate('teaching_date', '>=', $rangeStart->toDateString())
             ->whereDate('teaching_date', '<=', $rangeEnd->toDateString())
@@ -42,7 +42,7 @@ class TeachingScheduleController extends Controller
             ->when(! $personalSchedule && $request->filled('teacher_name'), fn ($q) => $q->where(fn ($names) => $names
                 ->whereHas('teacher', fn ($teacher) => $teacher->where('name', 'like', '%'.$request->string('teacher_name')->trim().'%'))
                 ->orWhere('external_teacher_name', 'like', '%'.$request->string('teacher_name')->trim().'%')))
-            ->orderBy('start_time')->orderBy('id')->get()->groupBy(fn ($item) => $item->teaching_date->toDateString());
+            ->orderBy('teaching_date')->orderBy('start_time')->orderBy('id')->get()->groupBy(fn ($item) => $item->teaching_date->toDateString());
         return [
             'start' => $start, 'schedules' => $schedules, 'canManage' => $canManage, 'personalSchedule' => $personalSchedule,
             'showAll' => $showAll,

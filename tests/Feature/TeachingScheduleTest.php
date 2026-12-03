@@ -478,6 +478,28 @@ class TeachingScheduleTest extends TestCase
         $response->assertSee('font-family:"Times New Roman",Times,serif', false)->assertSee('font-size:12pt', false);
     }
 
+    public function test_export_orders_dates_before_times_and_joins_matching_dates_without_rowspan(): void
+    {
+        $data = $this->payload();
+        foreach ([
+            ['teaching_date' => '2026-12-06', 'start_time' => '07:00', 'content' => 'Sunday lesson'],
+            ['teaching_date' => '2026-11-30', 'start_time' => '19:00', 'content' => 'Monday evening'],
+            ['teaching_date' => '2026-11-30', 'start_time' => '08:00', 'content' => 'Monday morning'],
+            ['teaching_date' => '2026-12-02', 'start_time' => '09:00', 'content' => 'Wednesday lesson'],
+        ] as $lesson) {
+            TeachingSchedule::create(array_replace($data, $lesson));
+        }
+        $this->actingAs($this->account('staff', true));
+        $response = $this->get(route('teaching-schedules.print', ['week' => '2026-12-06']));
+        $response->assertOk()->assertSeeInOrder(['Monday morning', 'Monday evening', 'Wednesday lesson', 'Sunday lesson']);
+        $html = $response->getContent();
+        $this->assertStringContainsString('<td class="date date-open">30/11/2026</td>', $html);
+        $this->assertStringContainsString('<td class="date date-continued"></td>', $html);
+        $this->assertStringNotContainsString('rowspan=', $html);
+        $this->assertSame(1, substr_count($html, '>30/11/2026</td>'));
+        $this->assertSame(4, substr_count($html, '<td class="date'));
+    }
+
     public function test_pdf_download_renders_real_multiple_page_pdf(): void
     {
         $data = $this->payload();
@@ -487,6 +509,19 @@ class TeachingScheduleTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $response->getContent());
         $this->assertStringContainsString('TimesNewRoman', $response->getContent());
         $this->assertGreaterThan(1000, strlen($response->getContent()));
+        // Verify the exported drawing commands, including every page where a
+        // single date continues, rather than only checking the HTML styles.
+        preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $response->getContent(), $streams);
+        $tablePages = 0;
+        foreach ($streams[1] as $stream) {
+            $content = @gzuncompress($stream);
+            if ($content === false || ! str_contains($content, 'BT ')) continue;
+            if (! preg_match('/\bm [\d.]+ [\d.]+ l S/', $content)) continue;
+            $tablePages++;
+            $this->assertMatchesRegularExpression('/[\d.]+ [\d.]+ [\d.]+ [\d.]+ re S\s*$/', $content,
+                'The table must have a closed outer border on every PDF page.');
+        }
+        $this->assertGreaterThan(1, $tablePages);
         file_put_contents(storage_path('logs/teaching-schedule-test.pdf'),$response->getContent());
     }
 
