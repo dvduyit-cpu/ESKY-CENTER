@@ -471,9 +471,9 @@ class TeachingScheduleTest extends TestCase
         TeachingSchedule::create($data);
         TeachingSchedule::create(array_replace($data, ['teacher_user_id'=>$this->account('teacher')->id, 'content'=>'Another teacher private lesson']));
         $response = $this->actingAs(User::findOrFail($data['teacher_user_id']))->get(route('teaching-schedules.personal.print',['week'=>$data['teaching_date']]));
-        $response->assertOk()->assertSee('Luyện nói A1')->assertDontSee('Another teacher private lesson')->assertSee('PHÓ GIÁM ĐỐC')->assertSee('Lê Ngọc Trân');
-        $this->assertSame(1, substr_count($response->getContent(),'PHÓ GIÁM ĐỐC'));
-        $this->assertGreaterThan(strpos($response->getContent(),'</table>'),strpos($response->getContent(),'PHÓ GIÁM ĐỐC'));
+        $response->assertOk()->assertSee('Luyện nói A1')->assertDontSee('Another teacher private lesson')->assertSee('Vice Director')->assertSee('(Signed)')->assertSee('Lê Ngọc Trân');
+        $this->assertSame(1, substr_count($response->getContent(),'Vice Director'));
+        $this->assertGreaterThan(strpos($response->getContent(),'</table>'),strpos($response->getContent(),'Vice Director'));
         $response->assertSee('border:1px solid #000',false)->assertSee('background:#fff',false);
         $response->assertSee('font-family:"Times New Roman",Times,serif', false)->assertSee('font-size:12pt', false);
     }

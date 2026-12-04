@@ -1,1 +1,1 @@
-<div class="signature"><strong>PHÓ GIÁM ĐỐC</strong><div class="signature-space"></div><strong>Lê Ngọc Trân</strong></div>
+<div class="signature"><strong>Vice Director</strong><div class="signature-space"><em style="display:block;padding-top:24px">(Signed)</em></div><strong>Lê Ngọc Trân</strong></div>
