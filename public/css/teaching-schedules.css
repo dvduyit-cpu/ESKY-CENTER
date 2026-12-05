@@ -37,3 +37,21 @@
 @media print{body,body *{color:#000!important;background:transparent!important;box-shadow:none!important;text-shadow:none!important;filter:none!important;opacity:1!important}.main-wrap,.content{margin:0!important;padding:0!important;width:100%!important}.app-footer,footer,.modal{display:none!important}.schedule-shell,.schedule-grid th,.schedule-grid td,.teaching-calendar-day{border-color:#000!important}.schedule-grid td,.schedule-secondary,.teaching-calendar-event{font-weight:700!important}.schedule-grid td,.grid-time strong{font-size:11px!important}.schedule-secondary{font-size:9px!important}.schedule-grid th,.grid-time strong,.schedule-heading{font-weight:700!important}.schedule-print-signature{display:block;page-break-inside:avoid;break-inside:avoid}.schedule-print-signature .signature{width:35%;margin:22px 0 0 auto;text-align:center;font-size:12px}.schedule-print-signature .signature-space{height:65px}}
 
 @media print{body,body *{font-family:"Times New Roman",Times,serif!important;font-size:12pt!important}}
+.schedule-action-buttons{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.schedule-action-buttons>form{display:flex;flex:0 0 148px}
+.schedule-bulk-bar .schedule-action-buttons .btn{display:inline-flex;align-items:center;justify-content:center;width:148px;min-height:42px;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;line-height:20px;white-space:nowrap;box-shadow:none;transition:background-color .15s,border-color .15s}
+.schedule-action-buttons .btn i{font-size:14px;line-height:1}
+.schedule-action-buttons .btn-outline-secondary{background:#fff;border-color:#cbd5e1;color:#475569}
+.schedule-action-buttons .btn-outline-secondary:hover{background:#e8eef5;border-color:#94a3b8;color:#334155}
+.schedule-action-buttons .btn-success{background:#16835f;border-color:#16835f;color:#fff}
+.schedule-action-buttons .btn-success:hover{background:#106b4c;border-color:#106b4c}
+.schedule-action-buttons .schedule-copy-button{background:#eef2ff;border-color:#c7d2fe;color:#4338ca}
+.schedule-action-buttons .schedule-copy-button:hover{background:#e0e7ff;border-color:#a5b4fc;color:#3730a3}
+.schedule-action-buttons .btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.schedule-action-buttons .btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+@media(max-width:575px){.schedule-action-buttons{width:100%;margin-left:0!important}.schedule-action-buttons>.btn,.schedule-action-buttons>form{flex:1 1 calc(50% - 4px)}.schedule-bulk-bar .schedule-action-buttons form .btn{width:100%}}
+.schedule-email-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:10px;border-bottom:1px solid #dce5f3;background:#f4f7fd;border-radius:10px 10px 0 0}
+.schedule-email-toolbar button{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:1px solid #dce5f3;border-radius:6px;background:#fff;color:#334155;font-size:17px}
+.schedule-email-toolbar button:hover{background:#e0e7ff;color:#4338ca}
+.schedule-email-toolbar label{font-size:12px;color:#475569;padding:0 6px}.schedule-email-toolbar input[type=color]{width:32px;height:30px;padding:2px;border:1px solid #cbd5e1;border-radius:5px}
+.schedule-email-content{min-height:260px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}.schedule-email-content:focus{outline:2px solid #93c5fd;outline-offset:-2px}

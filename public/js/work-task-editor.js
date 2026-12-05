@@ -126,13 +126,9 @@ document.addEventListener('DOMContentLoaded', () => {
                             existingFiles.remove();
                         }
 
-                        const notice = document.createElement('div');
-                        notice.className = 'alert alert-success py-2 mb-2';
-                        notice.textContent = payload?.message || 'Đã xóa file đính kèm.';
-                        fileBox.prepend(notice);
-                        window.setTimeout(() => notice.remove(), 3000);
+                        window.showAppNotification?.(payload?.message || 'Đã xóa file đính kèm.');
                     } catch (error) {
-                        window.alert(error.message || 'Không thể xóa file đính kèm.');
+                        window.showAppNotification?.(error.message || 'Không thể xóa file đính kèm.', 'error', 0);
                         deleteButton.dataset.submitting = 'false';
                         deleteButton.disabled = false;
                         deleteButton.innerHTML = originalHtml;

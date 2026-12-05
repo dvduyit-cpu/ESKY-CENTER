@@ -17,6 +17,7 @@
     <link href="{{ asset('css/login.css') }}?v={{ filemtime(public_path('css/login.css')) }}" rel="stylesheet">
 </head>
 <body data-theme="{{ $systemTheme }}" data-loading-style="{{ $systemLoadingStyle }}">
+@include('partials.flash-notifications')
 <main class="login-shell">
     <section class="login-panel" aria-labelledby="login-title">
         <div class="login-intro">
@@ -43,8 +44,6 @@
                 <div class="login-mobile-brand"><img src="{{ asset($faviconPath) }}" alt="Logo {{ $systemName }}"><strong>{{ $systemName }}</strong></div>
                 <div class="login-form-symbol" aria-hidden="true"><i class="bi bi-box-arrow-in-right"></i></div>
                 <header class="form-heading"><span>Chào mừng trở lại</span><h2 id="login-title">Đăng nhập</h2><p>Tiếp tục công việc của bạn tại {{ $systemName }}.</p></header>
-                @if($errors->any())<div class="login-alert" role="alert"><i class="bi bi-exclamation-circle-fill"></i><span>{{ $errors->first() }}</span></div>@endif
-                @if(session('warning'))<div class="login-alert" role="alert"><i class="bi bi-exclamation-triangle-fill"></i><span>{{session('warning')}}</span></div>@endif
                 <form method="POST" action="{{ route('login.submit') }}" class="login-form">@csrf
                     <div class="form-field"><label for="email">Tài khoản</label><div class="field-control email-field @error('email') is-invalid @enderror"><i class="bi bi-person"></i><input id="email" type="text" name="email" value="{{ old('email') }}" placeholder="Tên tài khoản hoặc email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" aria-describedby="emailHint" @error('email') aria-invalid="true" @enderror required></div><small id="emailHint" class="field-hint">Có thể bỏ phần {{ '@'.config('auth.login_email_domain') }} khi nhập tài khoản.</small></div>
                     <div class="form-field"><label for="password">Mật khẩu</label><div class="field-control password-field"><i class="bi bi-lock"></i><input id="password" type="password" name="password" placeholder="Nhập mật khẩu" autocomplete="current-password" required><button type="button" class="password-toggle" data-password-toggle aria-controls="password" aria-pressed="false" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><i class="bi bi-eye" aria-hidden="true"></i></button></div></div>
@@ -59,7 +58,7 @@
 </main>
 <div class="page-loading-overlay" data-page-loading aria-hidden="true" aria-live="polite"><div class="page-loading-card"><span class="page-loading-spinner" aria-hidden="true"></span><span>Đang tải dữ liệu...</span></div></div>
 <script src="{{ asset('js/page-loading.js') }}?v={{ filemtime(public_path('js/page-loading.js')) }}"></script>
-<script src="{{ asset('js/auto-dismiss-alerts.js') }}"></script>
+<script src="{{ asset('js/auto-dismiss-alerts.js') }}?v={{ filemtime(public_path('js/auto-dismiss-alerts.js')) }}"></script>
 <script>document.querySelector('[data-password-toggle]')?.addEventListener('click',function(){const input=document.getElementById(this.getAttribute('aria-controls')),visible=input.type==='text';input.type=visible?'password':'text';const label=visible?'Hiện mật khẩu':'Ẩn mật khẩu';this.setAttribute('aria-label',label);this.setAttribute('title',label);this.setAttribute('aria-pressed',visible?'false':'true');this.querySelector('i').className=visible?'bi bi-eye':'bi bi-eye-slash';input.focus({preventScroll:true})});</script>
 </body>
 </html>

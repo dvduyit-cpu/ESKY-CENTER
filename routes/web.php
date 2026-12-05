@@ -59,8 +59,10 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('my-teaching-schedules/pdf', [\App\Http\Controllers\TeachingScheduleController::class, 'downloadPdf'])->middleware('permission:teaching_schedules,view')->name('teaching-schedules.personal.pdf');
         Route::get('teaching-schedules/print', [\App\Http\Controllers\TeachingScheduleController::class, 'printDocument'])->middleware('permission:teaching_schedules,view')->name('teaching-schedules.print');
         Route::get('teaching-schedules/pdf', [\App\Http\Controllers\TeachingScheduleController::class, 'downloadPdf'])->middleware('permission:teaching_schedules,view')->name('teaching-schedules.pdf');
+        Route::post('teaching-schedules/email-signature', [\App\Http\Controllers\TeachingScheduleController::class, 'saveEmailSignature'])->middleware(['permission:teaching_schedules,view','permission:teaching_schedules,create'])->name('teaching-schedules.email-signature');
         Route::post('teaching-schedules/publish', [\App\Http\Controllers\TeachingScheduleController::class, 'publish'])->middleware(['permission:teaching_schedules,view','permission:teaching_schedules,create'])->name('teaching-schedules.publish');
         Route::get('my-teaching-schedules', [\App\Http\Controllers\TeachingScheduleController::class, 'index'])->middleware('permission:teaching_schedules,view')->name('teaching-schedules.personal');
+        Route::post('teaching-schedules/copy-next-week', [\App\Http\Controllers\TeachingScheduleController::class, 'copyNextWeek'])->middleware(['permission:teaching_schedules,view','permission:teaching_schedules,create'])->name('teaching-schedules.copy-next-week');
         Route::delete('teaching-schedules/bulk', [\App\Http\Controllers\TeachingScheduleController::class, 'bulkDestroy'])->middleware(['permission:teaching_schedules,view','permission:teaching_schedules,delete'])->name('teaching-schedules.bulk-destroy');
         Route::resource('teaching-schedules', \App\Http\Controllers\TeachingScheduleController::class)
             ->only(['index', 'store', 'update', 'destroy'])->middleware('permission:teaching_schedules,view')

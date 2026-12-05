@@ -18,7 +18,7 @@
 @endsection
 @if($canManage)
 @push('scripts')
-<script id="scheduleOldInput" type="application/json">@json($errors->any() && !old('_publication') ? old() : null)</script>
+<script id="scheduleOldInput" type="application/json">@json($errors->any() && !old('_publication') && !$errors->has('copy_week') ? old() : null)</script>
 <script src="{{ asset('js/teaching-schedules.js') }}?v={{ filemtime(public_path('js/teaching-schedules.js')) }}"></script>
 @endpush
 @endif

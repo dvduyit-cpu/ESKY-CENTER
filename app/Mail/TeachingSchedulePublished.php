@@ -6,7 +6,7 @@ use Illuminate\Mail\Mailable;
 
 class TeachingSchedulePublished extends Mailable
 {
-    public function __construct(public string $pdfBytes, public string $pdfFilename, public string $periodLabel) {}
+    public function __construct(public string $pdfBytes, public string $pdfFilename, public string $periodLabel, public ?string $emailBody = null) {}
 
     public function build(): static
     {

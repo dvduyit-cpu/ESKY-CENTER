@@ -265,15 +265,12 @@
             </div>
         </header>
         <main class="content">
-            @if(session('success'))<div class="alert alert-success alert-dismissible fade show border-0 shadow-sm" data-auto-dismiss="5000" role="alert"><i class="bi bi-check-circle-fill me-2"></i>{{ session('success') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>@endif
-            @if(session('warning'))<div class="alert alert-warning alert-dismissible fade show border-0 shadow-sm" data-auto-dismiss="5000" role="alert"><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ session('warning') }}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>@endif
-            @if(session('error'))<div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert"><strong><i class="bi bi-x-octagon-fill me-2"></i>Thao tác không thành công:</strong><div class="mt-1">{{ session('error') }}</div><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>@endif
-            @if($errors->any())<div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm" role="alert"><strong><i class="bi bi-x-circle-fill me-2"></i>Vui lòng kiểm tra:</strong><ul class="mb-0 mt-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul><button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button></div>@endif
             @yield('content')
         </main>
         <footer class="app-footer">{!! $systemCopyright !!}</footer>
     </div>
 </div>
+@include('partials.flash-notifications')
 <div class="modal fade app-confirm-modal" id="appConfirmModal" tabindex="-1" aria-labelledby="appConfirmTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
         <div class="modal-content border-0 shadow-lg">
@@ -298,7 +295,7 @@
 <script src="{{ asset('js/sidebar-scroll.js') }}?v={{ filemtime(public_path('js/sidebar-scroll.js')) }}"></script>
 <script src="{{ asset('js/sidebar-mobile.js') }}"></script>
 <script src="{{ asset('js/realtime.js') }}?v={{ filemtime(public_path('js/realtime.js')) }}"></script>
-<script src="{{ asset('js/auto-dismiss-alerts.js') }}"></script>
+<script src="{{ asset('js/auto-dismiss-alerts.js') }}?v={{ filemtime(public_path('js/auto-dismiss-alerts.js')) }}"></script>
 <script src="{{ asset('js/permissions.js') }}"></script>
 <script src="{{ asset('js/searchable-select.js') }}?v={{ filemtime(public_path('js/searchable-select.js')) }}"></script>
 <script src="{{ asset('js/table-serial-numbers.js') }}"></script>

@@ -170,18 +170,7 @@ document.addEventListener('DOMContentLoaded', () => {
             render(data);
             const toastMessage = message || data.event_message;
             if (toastMessage && data.enabled) {
-                const toast = document.createElement('div');
-                toast.className = 'alert alert-info alert-dismissible fade show realtime-toast shadow';
-                const icon = document.createElement('i');
-                icon.className = 'bi bi-bell-fill me-2';
-                toast.append(icon, document.createTextNode(toastMessage));
-                const close = document.createElement('button');
-                close.type = 'button';
-                close.className = 'btn-close';
-                close.dataset.bsDismiss = 'alert';
-                toast.appendChild(close);
-                document.body.appendChild(toast);
-                setTimeout(() => window.bootstrap?.Alert.getOrCreateInstance(toast).close(), 5000);
+                window.showAppNotification?.(toastMessage, 'info');
             }
         }).catch(() => {}).finally(() => { refreshInFlight = null; });
         return refreshInFlight;

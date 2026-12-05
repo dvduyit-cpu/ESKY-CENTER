@@ -29,7 +29,7 @@ class TeachingScheduleTest extends TestCase
         foreach (['role_permissions' => 'role_id', 'user_permissions' => 'user_id'] as $table => $owner) {
             Schema::create($table, function (Blueprint $t) use ($owner) { $t->id(); $t->unsignedBigInteger($owner); $t->unsignedBigInteger('module_id'); foreach (['view','create','update','delete','export'] as $action) $t->boolean('can_'.$action)->default(false); $t->timestamps(); });
         }
-        Schema::create('user_preferences', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->string('key'); $t->text('value')->nullable(); });
+        Schema::create('user_preferences', function (Blueprint $t) { $t->id(); $t->unsignedBigInteger('user_id'); $t->string('key'); $t->text('value')->nullable(); $t->timestamps(); });
         Schema::create('administrative_weekly_periods', function (Blueprint $t) { $t->id(); $t->softDeletes(); });
         Schema::create('administrative_weekly_period_user', function (Blueprint $t) { $t->unsignedBigInteger('period_id'); $t->unsignedBigInteger('user_id'); });
         (require database_path('migrations/2026_12_02_000001_create_teaching_schedules_table.php'))->up();
@@ -59,6 +59,64 @@ class TeachingScheduleTest extends TestCase
             'teacher_user_id' => $this->account('teacher')->id,
             'content' => 'Luyện nói A1', 'room' => 'Phòng kiểm thử 901', 'notes' => 'Mang giáo trình',
         ];
+    }
+
+    public function test_registrar_can_copy_entire_week_to_next_week(): void
+    {
+        $this->actingAs($this->account('staff', true));
+        $source = TeachingSchedule::create($this->payload());
+        $external = TeachingSchedule::create(array_replace($this->payload(), [
+            'teaching_date' => '2026-12-06', 'teacher_user_id' => null,
+            'external_teacher_name' => 'Giáo viên ngoài', 'class_name' => 'Lớp tự do',
+        ]));
+        $this->post(route('teaching-schedules.copy-next-week'), ['week' => '2026-12-02'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('teaching-schedules.index', ['week' => '2026-12-07']));
+        $this->assertSame(4, TeachingSchedule::count());
+        foreach ([$source, $external] as $schedule) {
+            $attributes = $schedule->getAttributes();
+            unset($attributes['id'], $attributes['created_at'], $attributes['updated_at']);
+            $attributes['teaching_date'] = $schedule->teaching_date->copy()->addWeek()->format('Y-m-d H:i:s');
+            $this->assertDatabaseHas('teaching_schedules', $attributes);
+            $this->assertDatabaseHas('teaching_schedules', ['id' => $schedule->id, 'teaching_date' => $schedule->getRawOriginal('teaching_date')]);
+        }
+    }
+
+    public function test_copy_overwrites_conflicts_preserves_other_slots_and_can_be_repeated(): void
+    {
+        $this->actingAs($this->account('staff', true));
+        $source = TeachingSchedule::create($this->payload());
+        $old = TeachingSchedule::create(array_replace($source->getAttributes(), [
+            'teaching_date' => '2026-12-09', 'content' => 'Lịch cũ',
+        ]));
+        $other = TeachingSchedule::create(array_replace($this->payload(), [
+            'teaching_date' => '2026-12-09', 'start_time' => '10:00', 'end_time' => '11:30',
+        ]));
+        foreach ([1, 2] as $attempt) {
+            $this->post(route('teaching-schedules.copy-next-week'), ['week' => '2026-12-02'])
+                ->assertSessionHasNoErrors();
+            $this->assertSame(3, TeachingSchedule::count());
+            $this->assertDatabaseMissing('teaching_schedules', ['id' => $old->id]);
+            $this->assertDatabaseHas('teaching_schedules', ['id' => $other->id]);
+            $this->assertSame($source->content, TeachingSchedule::whereDate('teaching_date', '2026-12-09')->where('start_time', $source->start_time)->sole()->content);
+        }
+    }
+
+    public function test_copy_rejects_empty_source_without_changes(): void
+    {
+        $this->actingAs($this->account('staff', true));
+        TeachingSchedule::create($this->payload());
+        $this->post(route('teaching-schedules.copy-next-week'), ['week' => '2026-12-21'])
+            ->assertSessionHasErrors('copy_week');
+        $this->assertSame(1, TeachingSchedule::count());
+    }
+
+    public function test_viewers_cannot_copy_schedules(): void
+    {
+        foreach ([$this->account('teacher'), $this->account('staff')] as $viewer) {
+            $this->actingAs($viewer)->post(route('teaching-schedules.copy-next-week'), ['week' => '2026-12-02'])
+                ->assertForbidden();
+        }
     }
 
     public function test_registrar_can_create_edit_and_delete_schedule(): void
@@ -542,6 +600,47 @@ class TeachingScheduleTest extends TestCase
             return true;
         });
         \Illuminate\Support\Facades\Mail::assertSentCount(1);
+    }
+
+    public function test_publication_uses_edited_email_and_signature_with_safe_formatting(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->actingAs($this->account('staff', true));
+        TeachingSchedule::create($this->payload());
+        $this->post(route('teaching-schedules.publish'), [
+            'week' => '2026-12-02', 'recipients' => 'one@example.test',
+            'email_body' => '<p><b>Lịch mới</b> <i>Xin kiểm tra</i></p><div><span style="color:#ff0000" onclick="alert(1)"><u>Chữ ký mới</u></span></div><script>alert(1)</script><a href="javascript:alert(1)">Link</a>',
+            'email_signature' => '<p><strong>Chữ ký riêng</strong></p>',
+        ])->assertSessionHasNoErrors();
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\TeachingSchedulePublished::class, function ($mail) {
+            $html = $mail->render();
+            foreach (['<b>Lịch mới</b>', '<i>Xin kiểm tra</i>', 'color:#ff0000', '<u>Chữ ký mới</u>', '<strong>Chữ ký riêng</strong>'] as $text) $this->assertStringContainsString($text, $html);
+            foreach (['<script', 'onclick', 'javascript:', 'Dear Teachers,'] as $text) $this->assertStringNotContainsString($text, $html);
+            return true;
+        });
+    }
+
+    public function test_signature_is_saved_safely_per_account_and_reused(): void
+    {
+        $user = $this->account('staff', true);
+        $this->actingAs($user)->postJson(route('teaching-schedules.email-signature'), [
+            'signature' => '<b style="color:#ff0000">Chữ ký đã lưu</b><script>alert(1)</script>',
+        ])->assertOk()->assertJsonPath('signature', '<b style="color:#ff0000">Chữ ký đã lưu</b>');
+        $this->actingAs($user->fresh())->get(route('teaching-schedules.index'))->assertOk()->assertSee('Chữ ký đã lưu');
+        $this->actingAs($user)->postJson(route('teaching-schedules.email-signature'), ['signature' => '<i>Chữ ký cập nhật</i>'])->assertOk();
+        $this->assertSame(1, DB::table('user_preferences')->where('key', 'teaching_schedule_email_signature')->count());
+        $this->actingAs($this->account('staff', true))->get(route('teaching-schedules.index'))->assertOk()->assertDontSee('Chữ ký cập nhật');
+        $this->actingAs($this->account('teacher'))->postJson(route('teaching-schedules.email-signature'), ['signature' => 'Không được lưu'])->assertForbidden();
+    }
+
+    public function test_publication_rejects_empty_edited_email(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+        $this->actingAs($this->account('staff', true));
+        $this->post(route('teaching-schedules.publish'), [
+            'week' => '2026-12-02', 'recipients' => 'one@example.test', 'email_body' => '<p><br></p>',
+        ])->assertSessionHasErrors('email_body');
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
     }
 
     public function test_publish_denies_viewers_and_validates_emails_and_empty_schedule(): void

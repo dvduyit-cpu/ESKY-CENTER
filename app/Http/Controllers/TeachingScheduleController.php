@@ -84,16 +84,35 @@ class TeachingScheduleController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function saveEmailSignature(Request $request)
+    {
+        abort_unless($request->user()->isRegistrar(), 403);
+        $data = $request->validate(['signature' => 'required|string|max:30000']);
+        $signature = \App\Support\TeachingScheduleEmail::sanitize($data['signature']);
+        if (trim(str_replace("\u{00a0}", ' ', html_entity_decode(strip_tags($signature)))) === '') {
+            throw ValidationException::withMessages(['signature' => 'Vui lòng nhập chữ ký.']);
+        }
+        $request->user()->preferences()->updateOrCreate(['key' => 'teaching_schedule_email_signature'], ['value' => $signature]);
+        return response()->json(['message' => 'Đã lưu chữ ký để sử dụng cho các lần gửi sau.', 'signature' => $signature]);
+    }
+
     public function publish(Request $request, TeachingSchedulePdf $pdf)
     {
         abort_unless($request->user()->isRegistrar(), 403);
-        $validated = $request->validate(['recipients' => 'required|string|max:10000']);
+        $validated = $request->validate(['recipients' => 'required|string|max:10000', 'email_body' => 'sometimes|required|string|max:50000', 'email_signature' => 'sometimes|required|string|max:30000']);
+        $emailBody = isset($validated['email_body']) ? \App\Support\TeachingScheduleEmail::sanitize($validated['email_body']) : null;
+        if ($emailBody !== null && trim(html_entity_decode(strip_tags($emailBody))) === '') {
+            throw ValidationException::withMessages(['email_body' => 'Vui lòng nhập nội dung email.']);
+        }
         $recipients = array_values(array_unique(array_map('strtolower', preg_split('/[\s,;]+/u', trim($validated['recipients']), -1, PREG_SPLIT_NO_EMPTY))));
         Validator::make(['recipients_list' => $recipients], [
             'recipients_list' => 'required|array|min:1|max:50', 'recipients_list.*' => 'required|email:rfc|max:254',
         ], ['recipients_list.*.email' => 'Danh sách có email không hợp lệ.', 'recipients_list.max' => 'Mỗi lần gửi tối đa 50 địa chỉ email.'])->validate();
         $data = $this->pageData($request, false);
         if ($data['schedules']->isEmpty()) throw ValidationException::withMessages(['recipients' => 'Chưa có lịch trong kỳ và bộ lọc đã chọn để phát hành.']);
+        if (isset($validated['email_signature'])) {
+            $emailBody = ($emailBody ?? view('emails.teaching-schedule-message')->render()).\App\Support\TeachingScheduleEmail::sanitize($validated['email_signature']);
+        }
         $transport = config('mail.mailers.'.config('mail.default').'.transport');
         if (! Mail::isFake() && in_array($transport, ['log','array',null], true)) {
             throw ValidationException::withMessages(['recipients' => 'Chưa cấu hình dịch vụ gửi email. Vui lòng cấu hình SMTP trước khi phát hành; bạn vẫn có thể tải PDF.']);
@@ -105,7 +124,7 @@ class TeachingScheduleController extends Controller
             throw ValidationException::withMessages(['recipients'=>$exception->getMessage().' Chưa gửi email.']);
         }
         try {
-            Mail::to(config('mail.from.address'))->bcc($recipients)->send(new TeachingSchedulePublished($attachment, $pdf->filename($data), $pdf->periodLabel($data)));
+            Mail::to(config('mail.from.address'))->bcc($recipients)->send(new TeachingSchedulePublished($attachment, $pdf->filename($data), $pdf->periodLabel($data), $emailBody));
         } catch (\Throwable $exception) {
             report($exception);
             return back()->withInput()->withErrors(['recipients' => 'Dịch vụ email báo lỗi hoặc chưa xác nhận gửi thành công. Vui lòng kiểm tra SMTP trước khi gửi lại.']);
@@ -236,6 +255,53 @@ class TeachingScheduleController extends Controller
             }
         });
         return redirect()->route('teaching-schedules.index', ['week' => $dates[0]])->with('success', 'Đã lưu '.count($dates).' lịch dạy.');
+    }
+
+    public function copyNextWeek(Request $request)
+    {
+        abort_unless($request->user()->isRegistrar(), 403);
+        $data = $request->validate(['week' => 'required|date_format:Y-m-d']);
+        $start = Carbon::parse($data['week'])->startOfWeek(Carbon::MONDAY);
+        $next = $start->copy()->addWeek();
+        [$count, $replaced] = DB::transaction(function () use ($start, $next) {
+            // Use the same lock as schedule creation to prevent concurrent copies.
+            User::withTrashed()->orderBy('id')->lockForUpdate()->first(['id']);
+            $schedules = TeachingSchedule::whereDate('teaching_date', '>=', $start->toDateString())->whereDate('teaching_date', '<=', $start->copy()->addDays(6)->toDateString())->get();
+            if ($schedules->isEmpty()) {
+                throw ValidationException::withMessages(['copy_week' => 'Tuần đã chọn chưa có lịch dạy để sao chép.']);
+            }
+            $existing = TeachingSchedule::whereDate('teaching_date', '>=', $next->toDateString())
+                ->whereDate('teaching_date', '<=', $next->copy()->addDays(6)->toDateString())->get();
+            $normalize = fn ($value) => mb_strtolower(trim((string) $value));
+            $removeIds = [];
+            $copies = [];
+            foreach ($schedules as $schedule) {
+                $copy = $schedule->replicate();
+                $copy->teaching_date = $schedule->teaching_date->copy()->addWeek();
+                foreach ($existing as $old) {
+                    if (! $old->teaching_date->isSameDay($copy->teaching_date)) continue;
+                    $overlaps = $old->start_time && $copy->start_time
+                        ? $old->start_time < $copy->end_time && $old->end_time > $copy->start_time
+                        : $old->session === $copy->session;
+                    $sameTeacher = $copy->teacher_user_id
+                        ? $old->teacher_user_id == $copy->teacher_user_id
+                        : ! $old->teacher_user_id && $normalize($old->external_teacher_name) === $normalize($copy->external_teacher_name);
+                    $sameClass = ($copy->language_class_id && $old->language_class_id == $copy->language_class_id)
+                        || ($normalize($copy->class_name) !== '' && $normalize($old->class_name) === $normalize($copy->class_name));
+                    if ($overlaps && ($sameTeacher || $sameClass || $normalize($old->room) === $normalize($copy->room))) {
+                        $removeIds[$old->id] = $old->id;
+                    }
+                }
+                $copies[] = $copy;
+            }
+            $replaced = $removeIds ? TeachingSchedule::whereIn('id', array_values($removeIds))->delete() : 0;
+            foreach ($copies as $copy) {
+                $copy->save();
+            }
+            return [$schedules->count(), $replaced];
+        });
+        return redirect()->route('teaching-schedules.index', ['week' => $next->toDateString()])
+            ->with('success', 'Đã sao chép '.$count.' lịch dạy sang tuần tiếp theo và thay thế '.$replaced.' lịch trùng.');
     }
 
     public function bulkDestroy(Request $request)
