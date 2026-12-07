@@ -16,6 +16,9 @@
 @if($canManage) @include('teaching-schedules.form') @endif
 @if($canPublish) @include('teaching-schedules.publish') @endif
 @endsection
+@push('scripts')
+<script src="{{ asset('js/teaching-schedule-live.js') }}?v={{ filemtime(public_path('js/teaching-schedule-live.js')) }}" data-server-now="{{ now()->getTimestampMs() }}" defer></script>
+@endpush
 @if($canManage)
 @push('scripts')
 <script id="scheduleOldInput" type="application/json">@json($errors->any() && !old('_publication') && !$errors->has('copy_week') ? old() : null)</script>

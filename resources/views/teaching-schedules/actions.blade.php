@@ -13,6 +13,7 @@
         @endphp
         <a data-keep-label data-no-loading class="btn btn-outline-secondary" href="{{ route($documentRoute.'.print', $documentParams) }}" target="_blank" rel="noopener"><i class="bi bi-printer me-2"></i>In lịch</a>
         <a data-keep-label data-no-loading class="btn btn-outline-secondary" href="{{ route($documentRoute.'.pdf', $documentParams) }}"><i class="bi bi-file-earmark-pdf me-2"></i>Tải PDF</a>
+        <a data-keep-label data-no-loading class="btn btn-outline-success" href="{{ route($documentRoute.'.excel', $documentParams) }}"><i class="bi bi-file-earmark-excel me-2"></i>Excel</a>
         @if($canPublish)<button data-keep-label type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#publishScheduleModal"><i class="bi bi-envelope-paper me-2"></i>Phát hành lịch</button>@endif
 @if($canCreate && $viewMode === 'table')
 <form method="POST" action="{{ route('teaching-schedules.copy-next-week') }}" class="m-0" data-confirm="Sao chép toàn bộ lịch dạy từ tuần {{ $start->format('d/m/Y') }} sang tuần {{ $start->copy()->addWeek()->format('d/m/Y') }}? Lịch trùng giờ giáo viên, lớp hoặc phòng sẽ được thay thế bằng lịch mới; các lịch khác được giữ nguyên.">

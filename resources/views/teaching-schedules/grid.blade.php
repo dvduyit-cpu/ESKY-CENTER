@@ -9,7 +9,7 @@
             @php($items = $schedules->get($date->toDateString()) ?? collect())
             <tbody class="grid-day-group {{ $date->isToday() ? 'grid-today' : '' }}">
             @forelse($items as $item)
-                <tr class="grid-session-{{ $item->session }}">
+                <tr class="grid-session-{{ $item->session }}" @include('teaching-schedules.live-attributes')>
                     @if($loop->first)
                     <th scope="rowgroup" rowspan="{{ $items->count() }}" class="grid-date">{{ $date->format('d/m/Y') }}@if($date->isToday())<span class="schedule-secondary text-primary">Hôm nay</span>@endif @if($canCreate)<button data-keep-label type="button" class="schedule-edit add-slot no-print d-block mx-auto" data-date="{{ $date->toDateString() }}" data-bs-toggle="modal" data-bs-target="#scheduleModal" aria-label="Thêm lịch ngày {{ $date->format('d/m') }}"><i class="bi bi-plus-lg me-1"></i>Thêm lịch</button>@endif</th>
                     <th scope="rowgroup" rowspan="{{ $items->count() }}" class="grid-day">{{ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][$day] }}</th>

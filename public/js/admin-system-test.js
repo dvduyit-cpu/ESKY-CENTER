@@ -70,7 +70,7 @@
         const box = card.querySelector('[data-results]');
         box.classList.remove('d-none');
         box.insertAdjacentHTML('beforeend', `<div class="test-result ${ok ? 'pass' : 'fail'}"><i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-x-circle-fill'} me-1"></i><strong>${escapeHtml(title)}</strong>${detail ? ` — ${escapeHtml(detail)}` : ''}</div>`);
-        state.results.push({ module: card.dataset.module, ok, title, detail, at: new Date().toLocaleString('vi-VN') });
+        state.results.push({ module: card.dataset.module, ok, title, detail, at: new Date().toLocaleString('vi-VN', {hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'}) });
         return ok;
     }
 
@@ -161,7 +161,7 @@
             const warning = !check.passed && check.severity === 'warning';
             const css = check.passed ? 'pass' : (warning ? '' : 'fail');
             const icon = check.passed ? 'bi-check-circle-fill text-success' : (warning ? 'bi-exclamation-triangle-fill text-warning' : 'bi-x-circle-fill text-danger');
-            state.results.push({module:'Bảo mật', ok:check.passed, title:check.name, detail:check.detail, severity:check.severity, at:new Date().toLocaleString('vi-VN')});
+            state.results.push({module:'Bảo mật', ok:check.passed, title:check.name, detail:check.detail, severity:check.severity, at:new Date().toLocaleString('vi-VN', {hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'})});
             return `<div class="test-result ${css}"><i class="bi ${icon} me-1"></i><strong>${escapeHtml(check.name)}</strong> — ${escapeHtml(check.detail)}</div>`;
         }).join('');
         nodes.progressLabel.textContent = 'Đang kiểm tra sức khỏe hệ thống và nghiệp vụ...';
@@ -170,7 +170,7 @@
             const warning = !check.passed && check.severity === 'warning';
             const css = check.passed ? 'pass' : (warning ? '' : 'fail');
             const icon = check.passed ? 'bi-check-circle-fill text-success' : (warning ? 'bi-exclamation-triangle-fill text-warning' : 'bi-x-circle-fill text-danger');
-            state.results.push({module:check.category || 'Sức khỏe hệ thống', ok:check.passed, title:check.name, detail:check.detail, severity:check.severity, at:new Date().toLocaleString('vi-VN')});
+            state.results.push({module:check.category || 'Sức khỏe hệ thống', ok:check.passed, title:check.name, detail:check.detail, severity:check.severity, at:new Date().toLocaleString('vi-VN', {hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh'})});
             return `<div class="test-result ${css}"><i class="bi ${icon} me-1"></i><span><strong>${escapeHtml(check.category || 'Hệ thống')} · ${escapeHtml(check.name)}</strong><br>${escapeHtml(check.detail)}</span></div>`;
         }).join('');
         for (const module of state.modules) {

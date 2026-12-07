@@ -166,6 +166,56 @@ class TeachingScheduleTest extends TestCase
         $this->post(route('teaching-schedules.store'), array_replace($data, ['start_time' => '06:30', 'end_time' => '08:00']))->assertSessionHasNoErrors();
     }
 
+    public function test_live_lesson_times_are_available_to_managers_and_teachers_in_both_views(): void
+    {
+        $data = $this->payload();
+        TeachingSchedule::create($data);
+        $start = \Carbon\Carbon::parse($data['teaching_date'].' '.$data['start_time'], config('app.timezone'))->getTimestampMs();
+        $end = \Carbon\Carbon::parse($data['teaching_date'].' '.$data['end_time'], config('app.timezone'))->getTimestampMs();
+        foreach ([$this->account('staff', true), User::findOrFail($data['teacher_user_id'])] as $viewer) {
+            $this->actingAs($viewer);
+            foreach (['table', 'calendar'] as $view) {
+                $route = $viewer->isRegistrar() ? 'teaching-schedules.index' : 'teaching-schedules.personal';
+                $this->get(route($route, ['week' => $data['teaching_date'], 'month' => '2026-12', 'view' => $view]))
+                    ->assertOk()->assertSee('data-teaching-start="'.$start.'"', false)
+                    ->assertSee('data-teaching-end="'.$end.'"', false)->assertSee('js/teaching-schedule-live.js', false);
+            }
+        }
+    }
+
+    public function test_online_room_can_overlap_but_teacher_and_class_cannot(): void
+    {
+        $this->actingAs($this->account('staff', true));
+        $data = array_replace($this->payload(), ['room' => 'Online']);
+        TeachingSchedule::create($data);
+        $otherClass = LanguageClass::create(['code' => 'ONLINE-2', 'name' => 'Online class 2']);
+        $second = array_replace($data, [
+            'room' => '  oNlInE  ', 'language_class_id' => $otherClass->id,
+            'teacher_user_id' => $this->account('teacher')->id,
+        ]);
+        $this->post(route('teaching-schedules.store'), array_replace($second, ['teacher_user_id' => $data['teacher_user_id']]))->assertSessionHasErrors('start_time');
+        $this->post(route('teaching-schedules.store'), array_replace($second, ['language_class_id' => $data['language_class_id']]))->assertSessionHasErrors('start_time');
+        $this->flushSession();
+        $this->post(route('teaching-schedules.store'), $second)->assertSessionHasNoErrors();
+        $this->assertSame(2, TeachingSchedule::count());
+        $schedule = TeachingSchedule::where('teacher_user_id', $second['teacher_user_id'])->sole();
+        $this->put(route('teaching-schedules.update', $schedule), $second)->assertSessionHasNoErrors();
+    }
+
+    public function test_copy_preserves_other_online_classes_at_the_same_time(): void
+    {
+        $this->actingAs($this->account('staff', true));
+        TeachingSchedule::create(array_replace($this->payload(), ['room' => 'Online']));
+        $otherClass = LanguageClass::create(['code' => 'ONLINE-2', 'name' => 'Online class 2']);
+        $existing = TeachingSchedule::create(array_replace($this->payload(), [
+            'teaching_date' => '2026-12-09', 'room' => ' online ',
+            'language_class_id' => $otherClass->id, 'class_name' => 'Other online class',
+        ]));
+        $this->post(route('teaching-schedules.copy-next-week'), ['week' => '2026-12-02'])->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('teaching_schedules', ['id' => $existing->id]);
+        $this->assertSame(3, TeachingSchedule::count());
+    }
+
     public function test_week_has_seven_day_sections_and_24_hour_selectors(): void
     {
         $this->get(route('teaching-schedules.index'))->assertRedirect(route('login'));
@@ -556,6 +606,34 @@ class TeachingScheduleTest extends TestCase
         $this->assertStringNotContainsString('rowspan=', $html);
         $this->assertSame(1, substr_count($html, '>30/11/2026</td>'));
         $this->assertSame(4, substr_count($html, '<td class="date'));
+    }
+
+    public function test_excel_download_preserves_personal_privacy_and_merges_days(): void
+    {
+        $data = $this->payload();
+        TeachingSchedule::create(array_replace($data, ['content' => '=SUM(1,2)']));
+        TeachingSchedule::create(array_replace($data, ['content' => 'Second own lesson']));
+        TeachingSchedule::create(array_replace($data, ['teacher_user_id' => $this->account('teacher')->id, 'content' => 'Private other lesson']));
+        $this->actingAs(User::findOrFail($data['teacher_user_id']));
+        $params = ['week' => $data['teaching_date']];
+        $this->get(route('teaching-schedules.personal', $params))->assertSee(route('teaching-schedules.personal.excel', $params), false);
+        $response = $this->get(route('teaching-schedules.personal.excel', $params));
+        $response->assertOk()->assertDownload('teaching-schedule-2026-11-30.xlsx');
+        $path = tempnam(sys_get_temp_dir(), 'schedule-xlsx-');
+        try {
+            file_put_contents($path, $response->streamedContent());
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getActiveSheet();
+            $this->assertSame('=SUM(1,2)', $sheet->getCell('E5')->getValue());
+            $this->assertSame('s', $sheet->getCell('E5')->getDataType());
+            $this->assertContains('A5:A6', $sheet->getMergeCells());
+            $this->assertContains('B5:B6', $sheet->getMergeCells());
+            $this->assertStringNotContainsString('Private other lesson', json_encode($sheet->toArray()));
+            $book->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+        $this->get(route('teaching-schedules.excel', $params))->assertOk();
     }
 
     public function test_pdf_download_renders_real_multiple_page_pdf(): void

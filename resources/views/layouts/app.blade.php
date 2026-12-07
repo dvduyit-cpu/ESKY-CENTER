@@ -290,6 +290,7 @@
 <div class="page-loading-overlay" data-page-loading aria-hidden="true" aria-live="polite"><div class="page-loading-card"><span class="page-loading-spinner" aria-hidden="true"></span><span>Đang tải dữ liệu...</span></div></div>
 <script src="{{ asset('assets/vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ asset('js/app.js') }}"></script>
+<script src="{{ asset('js/time-24h.js') }}?v={{ filemtime(public_path('js/time-24h.js')) }}"></script>
 <script src="{{ asset('js/list-selection.js') }}?v={{ filemtime(public_path('js/list-selection.js')) }}"></script>
 <script src="{{ asset('js/page-loading.js') }}?v={{ filemtime(public_path('js/page-loading.js')) }}"></script>
 <script src="{{ asset('js/sidebar-scroll.js') }}?v={{ filemtime(public_path('js/sidebar-scroll.js')) }}"></script>

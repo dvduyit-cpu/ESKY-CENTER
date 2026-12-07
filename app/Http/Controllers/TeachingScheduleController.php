@@ -84,6 +84,20 @@ class TeachingScheduleController extends Controller
             ->header('Cache-Control', 'private, no-store');
     }
 
+    public function downloadExcel(Request $request, \App\Support\TeachingScheduleExcel $excel)
+    {
+        $data = $this->pageData($request, $request->routeIs('teaching-schedules.personal.*'));
+        $filename = str_replace('.pdf', '.xlsx', app(TeachingSchedulePdf::class)->filename($data));
+        return response()->streamDownload(function () use ($excel, $data) {
+            $book = $excel->build($data);
+            try {
+                (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($book))->save('php://output');
+            } finally {
+                $book->disconnectWorksheets();
+            }
+        }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store']);
+    }
+
     public function saveEmailSignature(Request $request)
     {
         abort_unless($request->user()->isRegistrar(), 403);
@@ -244,7 +258,8 @@ class TeachingScheduleController extends Controller
                             fn ($externalQuery) => $externalQuery->whereRaw('LOWER(TRIM(external_teacher_name)) = ?', [mb_strtolower($data['external_teacher_name'])]))
                         ->when($data['language_class_id'], fn ($classQuery) => $classQuery->orWhere('language_class_id', $data['language_class_id']))
                         ->orWhereRaw('LOWER(TRIM(class_name)) = ?', [mb_strtolower($data['class_name'])])
-                        ->orWhereRaw('LOWER(TRIM(room)) = ?', [mb_strtolower($data['room'])]))->exists();
+                        ->when(mb_strtolower(trim($data['room'])) !== 'online', fn ($roomQuery) => $roomQuery
+                            ->orWhereRaw('LOWER(TRIM(room)) = ?', [mb_strtolower($data['room'])])))->exists();
                 if ($conflict) {
                     throw ValidationException::withMessages(['start_time' => 'Ngày '.Carbon::parse($date)->format('d/m/Y').': trùng giờ của giáo viên, lớp hoặc phòng học (hoặc lịch cũ chưa có giờ trong cùng buổi). Chưa lưu lịch nào trong lần này.']);
                 }
@@ -288,7 +303,8 @@ class TeachingScheduleController extends Controller
                         : ! $old->teacher_user_id && $normalize($old->external_teacher_name) === $normalize($copy->external_teacher_name);
                     $sameClass = ($copy->language_class_id && $old->language_class_id == $copy->language_class_id)
                         || ($normalize($copy->class_name) !== '' && $normalize($old->class_name) === $normalize($copy->class_name));
-                    if ($overlaps && ($sameTeacher || $sameClass || $normalize($old->room) === $normalize($copy->room))) {
+                    $sameRoom = $normalize($copy->room) !== 'online' && $normalize($old->room) === $normalize($copy->room);
+                    if ($overlaps && ($sameTeacher || $sameClass || $sameRoom)) {
                         $removeIds[$old->id] = $old->id;
                     }
                 }

@@ -7,7 +7,7 @@
         <div class="teaching-calendar-day {{ !$date->isSameMonth($current) ? 'outside' : '' }} {{ $date->isToday() ? 'today' : '' }}">
             <div class="teaching-calendar-date"><strong>{{ $date->format('d/m') }}</strong>@if($canCreate)<button data-keep-label type="button" class="schedule-edit add-slot no-print" data-date="{{ $date->toDateString() }}" data-bs-toggle="modal" data-bs-target="#scheduleModal"><i class="bi bi-plus-lg"></i><span class="visually-hidden">Thêm lịch ngày {{ $date->format('d/m') }}</span></button>@endif</div>
             @foreach($schedules->get($date->toDateString(),collect()) as $item)
-            <button data-keep-label type="button" class="teaching-calendar-event calendar-{{ $item->session }}" data-bs-toggle="modal" data-bs-target="#teachingDetail{{ $item->id }}">
+            <button data-keep-label type="button" class="teaching-calendar-event calendar-{{ $item->session }}" @include('teaching-schedules.live-attributes') data-bs-toggle="modal" data-bs-target="#teachingDetail{{ $item->id }}">
                 <span class="fw-semibold">{{ $item->start_time ? substr($item->start_time,0,5).'–'.substr($item->end_time,0,5) : 'Chưa đặt giờ' }}</span>
                 <strong>{{ $item->languageClass?->code ?: $item->class_name }}</strong><span>{{ $item->content }}</span><small>{{ $item->room }} · {{ $item->period_count ?? ($item->end_period - $item->start_period + 1) }} tiết</small>
             </button>

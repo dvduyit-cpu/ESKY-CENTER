@@ -109,7 +109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const sentAt = new Date(item.sentAt);
         time.textContent = Number.isNaN(sentAt.getTime())
             ? 'Vừa xong'
-            : sentAt.toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
+            : sentAt.toLocaleString('vi-VN', { hourCycle: 'h23', timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
         copy.append(title, time);
         link.appendChild(copy);
         return link;
