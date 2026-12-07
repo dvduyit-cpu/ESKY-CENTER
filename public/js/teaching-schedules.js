@@ -135,6 +135,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const stored = readSaved('-suggestions-' + name, []);
         const values = Array.isArray(stored) ? stored.filter(item => typeof item === 'string') : [];
         if (!values.includes(value)) values.push(value);
+        if (name === 'room') {
+            const hidden = readSaved('-hidden-suggestions-room', []);
+            if (!saveLocal('-hidden-suggestions-room', Array.isArray(hidden) ? hidden.filter(item => item !== value) : [])) return;
+        }
         if (saveLocal('-suggestions-' + name, values.slice(-100))) {
             addSuggestion(name, value);
             openPicker(name);
@@ -165,7 +169,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // Reload saved names whenever opened, including names saved in another tab.
         const saved = readSaved('-suggestions-' + name, []);
         if (Array.isArray(saved)) saved.filter(value => typeof value === 'string').forEach(value => addSuggestion(name, value));
+        const hiddenRooms = name === 'room' ? readSaved('-hidden-suggestions-room', []) : [];
         const values = [...new Set(Array.from(el(suggestionLists[name]).options).map(option => option.value))]
+            .filter(value => !Array.isArray(hiddenRooms) || !hiddenRooms.includes(value))
             .filter(value => normalizeName(value).includes(normalizeName(query.trim())));
         picker.menu.replaceChildren();
         const heading = document.createElement('div'); heading.className = 'saved-picker-heading';
@@ -186,13 +192,33 @@ document.addEventListener('DOMContentLoaded', () => {
                 closePickers(); field(name).focus();
             });
             option.addEventListener('keydown', event => {
-                const options = Array.from(picker.menu.querySelectorAll('button'));
+                const options = Array.from(picker.menu.querySelectorAll('.saved-picker-option'));
                 const index = options.indexOf(option);
                 if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                     event.preventDefault(); options[(index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length].focus();
                 } else if (event.key === 'Escape') { event.preventDefault(); closePickers(); field(name).focus(); }
             });
-            picker.menu.appendChild(option);
+            if (name === 'room') {
+                const row = document.createElement('div'); row.className = 'saved-picker-room-row';
+                const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'saved-picker-remove';
+                remove.setAttribute('data-keep-label', '');
+                remove.setAttribute('aria-label', 'Xóa phòng ' + value + ' khỏi lưu tạm');
+                remove.title = 'Xóa khỏi lưu tạm'; remove.textContent = '×';
+                remove.addEventListener('click', event => {
+                    event.stopPropagation();
+                    const hidden = readSaved('-hidden-suggestions-room', []);
+                    const removed = Array.isArray(hidden) ? hidden.filter(item => typeof item === 'string') : [];
+                    if (!removed.includes(value)) removed.push(value);
+                    if (!saveLocal('-hidden-suggestions-room', removed)) return;
+                    const stored = readSaved('-suggestions-room', []);
+                    if (Array.isArray(stored)) saveLocal('-suggestions-room', stored.filter(item => item !== value));
+                    Array.from(el('roomSuggestions').options).filter(item => item.value === value).forEach(item => item.remove());
+                    openPicker(name, query);
+                    el('draftStatus').textContent = 'Đã xóa “' + value + '” khỏi danh sách phòng lưu tạm.';
+                    picker.menu.querySelector('.saved-picker-remove')?.focus();
+                });
+                row.append(option, remove); picker.menu.appendChild(row);
+            } else picker.menu.appendChild(option);
         }
         picker.menu.hidden = false;
         picker.toggle.setAttribute('aria-expanded', 'true');
