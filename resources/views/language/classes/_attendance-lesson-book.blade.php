@@ -95,11 +95,11 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center gap-2 mb-3"><h6 class="mb-0 fw-bold">Danh sách điểm danh</h6>@if($lesson->attendance_marked_at)<span class="badge-soft badge-success">Đã điểm danh {{$lesson->attendance_marked_at->format('H:i d/m/Y')}}</span>@else<span class="badge-soft badge-gray">Chưa điểm danh</span>@endif</div>
                 <div class="table-responsive border rounded-3">
-                    <table class="table table-modern mb-0"><thead><tr><th>Học viên</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead><tbody>
+                    <table class="table table-modern mb-0"><thead><tr><th>Học viên</th><th>Trạng thái</th><th>Số buổi tham gia toàn khóa</th><th>Ghi chú</th></tr></thead><tbody>
                     @forelse($lesson->attendances as $attendance)
-                        <tr><td><strong>{{$attendance->enrollment?->student?->name}}</strong><div class="small text-muted">{{$attendance->enrollment?->student?->code}}</div></td><td><span class="badge-soft badge-{{$attendanceColors[$attendance->status]??'gray'}}">{{$attendanceStatuses[$attendance->status]??$attendance->status}}</span></td><td>{{$attendance->note?:'—'}}</td></tr>
+                        <tr><td><strong>{{$attendance->enrollment?->student?->name}}</strong><div class="small text-muted">{{$attendance->enrollment?->student?->code}}</div></td><td><span class="badge-soft badge-{{$attendanceColors[$attendance->status]??'gray'}}">{{$attendanceStatuses[$attendance->status]??$attendance->status}}</span></td><td>{{$attendanceCounts->get($attendance->language_enrollment_id,0)}} buổi</td><td>{{$attendance->note?:'—'}}</td></tr>
                     @empty
-                        <tr><td colspan="3"><div class="empty-state py-4">Buổi học chưa có dữ liệu điểm danh.</div></td></tr>
+                        <tr><td colspan="4"><div class="empty-state py-4">Buổi học chưa có dữ liệu điểm danh.</div></td></tr>
                     @endforelse
                     </tbody></table>
                 </div>
@@ -139,7 +139,7 @@
                                     <td><input class="form-control" name="attendance[{{$enrollment->id}}][note]" value="{{old('attendance.'.$enrollment->id.'.note',$savedAttendance?->note)}}" maxlength="255" placeholder="Lý do vắng, đi trễ..."></td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3"><div class="empty-state">Lớp chưa có học viên đang học.</div></td></tr>
+                                <tr><td colspan="4"><div class="empty-state">Lớp chưa có học viên đang học.</div></td></tr>
                             @endforelse
                             </tbody>
                         </table>

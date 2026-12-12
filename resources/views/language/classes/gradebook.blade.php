@@ -165,6 +165,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         <tr>
                             <th>Học viên</th>
                             <th>Trạng thái</th>
+                            <th>Số buổi tham gia</th>
                             <th>Điểm tháng</th>
                             <th>Nhận xét nhanh</th>
                             <th class="text-end">Thao tác</th>
@@ -181,6 +182,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                                 <div class="small text-muted">{{$enrollment->student?->code}} · Vào lớp {{$enrollment->enrolled_at?->format('d/m/Y')}}</div>
                             </td>
                             <td><span class="badge-soft badge-info">{{$statusLabels[$enrollment->status]??$enrollment->status}}</span></td>
+                            <td>{{ $attendanceCounts->get($enrollment->id,0) }} buổi</td>
                             <td>
                                 <strong>{{$studentAverage!==null?number_format($studentAverage,1).'/10':'Chưa có điểm'}}</strong>
                                 <div class="small text-muted">{{$studentScores->count()}} bài trong tháng</div>
@@ -196,7 +198,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="5"><div class="empty-state">Lớp chưa có học viên.</div></td></tr>
+                        <tr><td colspan="6"><div class="empty-state">Lớp chưa có học viên.</div></td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -240,6 +242,8 @@ document.addEventListener('DOMContentLoaded',()=>{
                                             <td>{{$score->score}}/{{$score->max_score}}</td>
                                             <td class="fw-bold text-primary">{{number_format((float)$score->score/(float)$score->max_score*10,1)}}/10</td>
                                             <td>
+                                                @php($editableScore=$score->only(['id','test_type','test_name','score','max_score','note'])+['test_date'=>$score->test_date->format('Y-m-d')])
+                                                <button type="button" class="btn btn-sm btn-outline-primary mb-1" data-edit-score data-enrollment="{{$enrollment->id}}" data-url="{{route('teacher-classes.scores.update',[$languageClass,$enrollment,$score])}}" data-score='@json($editableScore)'>Chỉnh sửa</button>
                                                 <form method="POST" action="{{route('teacher-classes.scores.destroy',[$languageClass,$enrollment,$score])}}">
                                                     @csrf
                                                     @method('DELETE')
@@ -257,14 +261,17 @@ document.addEventListener('DOMContentLoaded',()=>{
                         <div class="col-xl-4">
                             <div class="gradebook-score-form">
                                 <h6 class="gradebook-subtitle">Thêm điểm kiểm tra mới</h6>
-                                <form method="POST" action="{{route('teacher-classes.scores.store',[$languageClass,$enrollment])}}">
+                                <form method="POST" data-score-form data-create-url="{{route('teacher-classes.scores.store',[$languageClass,$enrollment])}}" action="{{route('teacher-classes.scores.store',[$languageClass,$enrollment])}}">
                                     @csrf
+                                    <input type="hidden" name="_method" value="POST">
+                                    <input type="hidden" name="score_id" value="">
                                     <input type="hidden" name="gradebook_modal" value="score">
                                     <input type="hidden" name="modal_enrollment_id" value="{{$enrollment->id}}">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary mb-3" data-new-score>Nhập điểm mới</button>
                                     <div class="row g-3">
                                         <div class="col-6">
                                             <label class="form-label">Ngày</label>
-                                            <input class="form-control" type="date" name="test_date" value="{{$scoreModalTarget?old('test_date'):now()->format('Y-m-d')}}" required>
+                                            <input class="form-control" type="date" name="test_date" value="{{$scoreModalTarget?old('test_date'):$month->copy()->day(min(now()->day,$month->daysInMonth))->format('Y-m-d')}}" required>
                                         </div>
                                         <div class="col-6">
                                             <label class="form-label">Loại</label>
@@ -357,6 +364,25 @@ document.addEventListener('DOMContentLoaded',()=>{
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
+    function editScore(button, values) {
+        const form=document.querySelector('#scoreModal'+button.dataset.enrollment+' [data-score-form]');
+        form.action=button.dataset.url;
+        form.elements._method.value='PUT';
+        form.elements.score_id.value=values.id??values.score_id;
+        ['test_date','test_type','test_name','score','max_score','note'].forEach(name=>form.elements[name].value=name==='test_date'?values[name].slice(0,10):(values[name]??''));
+        form.querySelector('button:not([type])').textContent='Lưu chỉnh sửa';
+    }
+    document.querySelectorAll('[data-edit-score]').forEach(button=>button.addEventListener('click',()=>editScore(button,JSON.parse(button.dataset.score))));
+    document.querySelectorAll('[data-new-score]').forEach(button=>button.addEventListener('click',()=>{
+        const form=button.closest('form'); form.reset(); form.action=form.dataset.createUrl;
+        form.elements._method.value='POST'; form.elements.score_id.value='';
+        form.querySelector('button:not([type])').textContent='Lưu điểm kiểm tra';
+    }));
+    const previousScore=@json(old('score_id'));
+    if(previousScore){
+        const match=Array.from(document.querySelectorAll('[data-edit-score]')).find(item=>String(JSON.parse(item.dataset.score).id)===String(previousScore));
+        if(match) editScore(match,@json(old()));
+    }
     const requestedModal=@json(old('gradebook_modal')==='score' ? 'scoreModal'.old('modal_enrollment_id') : (old('gradebook_modal')==='status' ? 'statusModal'.old('modal_enrollment_id') : null));
     if(requestedModal){
         bootstrap.Modal.getOrCreateInstance(document.getElementById(requestedModal)).show();

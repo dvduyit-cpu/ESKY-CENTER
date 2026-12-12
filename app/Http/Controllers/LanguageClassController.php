@@ -168,10 +168,11 @@ class LanguageClassController extends Controller
         $month=$request->date('month')?->startOfMonth()?:now()->startOfMonth();
         $languageClass->load(['program','level','teacher','enrollments'=>fn($q)=>$q->where('status','!=','dropped')->with(['student','monthlyProgress'=>fn($p)=>$p->whereDate('month',$month),'scores'=>fn($s)=>$s->whereYear('test_date',$month->year)->whereMonth('test_date',$month->month)->orderBy('test_date')])->orderBy('enrolled_at')]);
         $lessons=$languageClass->lessons()->with(['teacher','attendances.enrollment.student'])->orderByDesc('lesson_date')->orderByDesc('start_time')->get();
+        $attendanceCounts=$lessons->whereNotNull('attendance_marked_at')->flatMap->attendances->whereIn('status',['present','late'])->countBy('language_enrollment_id');
         $selectedLesson=$request->filled('lesson')?$languageClass->lessons()->with('attendances')->findOrFail($request->integer('lesson')):null;
         $availableStudents=LanguageStudent::with('guardians')->whereIn('status',['new','waiting_class','studying','dropped'])->whereDoesntHave('enrollments',fn($q)=>$q->where('language_class_id',$languageClass->id)->where('status','!=','dropped'))->orderBy('name')->get();
         $tuitionCheck=$this->tuitionCompletionCheck($languageClass);
-        return view('language.classes.gradebook',compact('languageClass','month','lessons','selectedLesson','availableStudents','tuitionCheck'));
+        return view('language.classes.gradebook',compact('languageClass','month','lessons','selectedLesson','availableStudents','tuitionCheck','attendanceCounts'));
     }
 
     public function printLessonBook(Request $request, LanguageClass $languageClass): View
@@ -406,9 +407,19 @@ class LanguageClassController extends Controller
         $this->authorizeTeachingClass($request,$languageClass);
         abort_unless($enrollment->language_class_id===$languageClass->id,404);
         $data=$request->validate(['test_date'=>'required|date','test_name'=>'required|max:255','test_type'=>['required',Rule::in(['regular','midterm','final','oral','other'])],'score'=>'required|numeric|min:0','max_score'=>'required|numeric|gt:0','note'=>'nullable|max:2000']);
-        if((float)$data['score']>(float)$data['max_score'])return back()->withErrors(['score'=>'Điểm không được lớn hơn điểm tối đa.']);
+        if((float)$data['score']>(float)$data['max_score'])return back()->withErrors(['score'=>'Điểm không được lớn hơn điểm tối đa.'])->withInput();
         $enrollment->scores()->create($data+['teacher_user_id'=>$request->user()->id]);
-        return back()->with('success','Đã thêm điểm kiểm tra.');
+        return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>substr($data['test_date'],0,7)])->with('success','Đã thêm điểm kiểm tra.');
+    }
+
+    public function updateScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse
+    {
+        $this->authorizeTeachingClass($request,$languageClass);
+        abort_unless($enrollment->language_class_id===$languageClass->id&&$score->language_enrollment_id===$enrollment->id,404);
+        $data=$request->validate(['test_date'=>'required|date','test_name'=>'required|max:255','test_type'=>['required',Rule::in(['regular','midterm','final','oral','other'])],'score'=>'required|numeric|min:0','max_score'=>'required|numeric|gt:0','note'=>'nullable|max:2000']);
+        if((float)$data['score']>(float)$data['max_score'])return back()->withErrors(['score'=>'Điểm không được lớn hơn điểm tối đa.'])->withInput();
+        $score->update($data);
+        return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>substr($data['test_date'],0,7)])->with('success','Đã cập nhật điểm kiểm tra.');
     }
 
     public function destroyScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse
