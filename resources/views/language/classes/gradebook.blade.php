@@ -251,9 +251,10 @@ document.addEventListener('DOMContentLoaded',()=>{
                                             <td>
                                                 @php($editableScore=$score->only(['id','test_type','test_name','score','max_score','note'])+['test_date'=>$score->test_date->format('Y-m-d')])
                                                 <button type="button" class="btn btn-sm btn-outline-primary mb-1" data-edit-score data-enrollment="{{$enrollment->id}}" data-url="{{route('teacher-classes.scores.update',[$languageClass,$enrollment,$score])}}" data-score='@json($editableScore)'>Chỉnh sửa</button>
-                                                <form method="POST" action="{{route('teacher-classes.scores.destroy',[$languageClass,$enrollment,$score])}}">
+                                                <form method="POST" data-delete-score action="{{route('teacher-classes.scores.destroy',[$languageClass,$enrollment,$score])}}">
                                                     @csrf
                                                     @method('DELETE')
+                                                    <input type="hidden" name="return_month" value="{{$month->format('Y-m')}}">
                                                     <button class="btn btn-sm btn-outline-danger" data-confirm="Xóa điểm kiểm tra này?"><i class="bi bi-trash"></i></button>
                                                 </form>
                                             </td>
@@ -390,7 +391,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         const match=Array.from(document.querySelectorAll('[data-edit-score]')).find(item=>String(JSON.parse(item.dataset.score).id)===String(previousScore));
         if(match) editScore(match,@json(old()));
     }
-    const requestedModal=@json(old('gradebook_modal')==='score' ? 'scoreModal'.old('modal_enrollment_id') : (old('gradebook_modal')==='status' ? 'statusModal'.old('modal_enrollment_id') : null));
+    const requestedModal=@json(session('score_enrollment_id') ? 'scoreModal'.session('score_enrollment_id') : (old('gradebook_modal')==='score' ? 'scoreModal'.old('modal_enrollment_id') : (old('gradebook_modal')==='status' ? 'statusModal'.old('modal_enrollment_id') : null)));
     if(requestedModal){
         bootstrap.Modal.getOrCreateInstance(document.getElementById(requestedModal)).show();
     }

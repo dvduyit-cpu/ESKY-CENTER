@@ -78,6 +78,25 @@ class LanguageGradebookTest extends TestCase
             ->assertSee('Historical test')->assertSee('Same month second student')->assertSee('Second student test');
         $this->assertSame('7.00',$first->fresh()->score);
     }
+    public function test_deleting_score_reopens_the_same_student_modal_in_the_current_month(): void
+    {
+        $first=$this->addScore();
+        $remaining=$this->enrollment->scores()->create([
+            'test_date'=>'2025-11-16','test_name'=>'Remaining score','test_type'=>'regular','score'=>8,'max_score'=>10,
+        ]);
+        $page=route('teacher-classes.gradebook',[$this->class,'month'=>'2026-12']);
+        $this->delete(route('teacher-classes.scores.destroy',[$this->class,$this->enrollment,$first]),['return_month'=>'2026-12'])
+            ->assertSessionHasNoErrors()->assertRedirect($page)
+            ->assertSessionHas('score_enrollment_id',$this->enrollment->id);
+        $this->assertDatabaseMissing('language_student_scores',['id'=>$first->id]);
+        $response=$this->get($page)->assertOk()->assertSee('Remaining score')->assertDontSee('Historical test');
+        $this->assertStringContainsString('const requestedModal="scoreModal'.$this->enrollment->id.'";',$response->getContent());
+
+        $this->delete(route('teacher-classes.scores.destroy',[$this->class,$this->enrollment,$remaining]),['return_month'=>'2026-12'])
+            ->assertRedirect($page)->assertSessionHas('score_enrollment_id',$this->enrollment->id);
+        $response=$this->get($page)->assertOk()->assertSee('Chưa có điểm kiểm tra.');
+        $this->assertStringContainsString('const requestedModal="scoreModal'.$this->enrollment->id.'";',$response->getContent());
+    }
     public function test_score_from_another_enrollment_cannot_be_edited(): void
     {
         $score=$this->addScore();

@@ -426,7 +426,12 @@ class LanguageClassController extends Controller
     {
         $this->authorizeTeachingClass($request,$languageClass);
         abort_unless($enrollment->language_class_id===$languageClass->id&&$score->language_enrollment_id===$enrollment->id,404);
-        $score->delete(); return back()->with('success','Đã xóa điểm kiểm tra.');
+        $data=$request->validate(['return_month'=>'nullable|date_format:Y-m']);
+        $month=$data['return_month']??$score->test_date->format('Y-m');
+        $score->delete();
+        return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>$month])
+            ->with('success','Đã xóa điểm kiểm tra.')
+            ->with('score_enrollment_id',$enrollment->id);
     }
 
     public function updateEnrollmentStatus(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment): RedirectResponse
