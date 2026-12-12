@@ -21,7 +21,8 @@ function setup({ invalid = false, refreshFails = false, deleting = false } = {})
     const document = { addEventListener(event, callback) { this.submit = callback; },
         dispatchEvent(event) { events.push(event.type); },
         querySelector: selector => ({ replaceWith(value) { replaced.push([selector, value]); } }) };
-    const context = { document, window: { location: { href: '/gradebook?month=2026-12' } },
+    const context = { document, window: { location: { href: '/gradebook?month=2026-12' },
+        showAppNotification(text, type) { notice.textContent = text; notice.type = type; } },
         FormData: class { constructor(value) { this.form = value; } },
         Event: class { constructor(type) { this.type = type; } },
         DOMParser: class { parseFromString() { return page; } },
@@ -48,6 +49,8 @@ test('save prevents navigation, refreshes only score fragments and keeps modal i
     assert.equal(state.editor.action, '/scores');
     assert.equal(state.elements._method.value, 'POST');
     assert.equal(state.submit.disabled, false);
+    assert.equal(state.notice.textContent, 'Saved');
+    assert.equal(state.notice.type, 'success');
 });
 
 test('invalid input stays in the editor without refreshing or navigation', async () => {
@@ -57,6 +60,7 @@ test('invalid input stays in the editor without refreshing or navigation', async
     assert.equal(state.editor.didReset, undefined);
     assert.equal(state.elements.score.value, 'original');
     assert.equal(state.notice.textContent, 'Invalid score');
+    assert.equal(state.notice.type, 'error');
     assert.equal(state.submit.disabled, false);
 });
 
