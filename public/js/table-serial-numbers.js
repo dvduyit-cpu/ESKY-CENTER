@@ -70,6 +70,7 @@
     }
 
     document.addEventListener('gradebook:scores-updated', initialize);
+    document.addEventListener('app:content-updated', initialize);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initialize);

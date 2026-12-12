@@ -1,9 +1,11 @@
-document.addEventListener('DOMContentLoaded', () => {
+for (const readyEvent of ['DOMContentLoaded','app:content-updated']) document.addEventListener(readyEvent, () => {
     const closeAll = except => document.querySelectorAll('.search-select.open').forEach(widget => {
         if (widget !== except) widget.classList.remove('open');
     });
 
     document.querySelectorAll('select[data-searchable-select]').forEach(select => {
+        if(select.dataset.searchSelectReady) return;
+        select.dataset.searchSelectReady='1';
         const isRequired = select.required;
         select.required = false;
         let originalOptions = [...select.options].map(option => ({
@@ -99,5 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
         render();
     });
 
-    document.addEventListener('click', () => closeAll());
+
 });
+
+document.addEventListener('click', () => document.querySelectorAll('.search-select.open').forEach(widget => widget.classList.remove('open')));

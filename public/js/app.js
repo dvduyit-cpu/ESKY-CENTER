@@ -13,43 +13,50 @@ document.addEventListener('DOMContentLoaded', () => {
         update();
     });
 
-    document.querySelectorAll('[data-bulk-form]').forEach(form => {
-        const name = form.dataset.bulkForm;
-        let boxes = [...document.querySelectorAll(`[data-bulk-item="${name}"]`)];
-        if (boxes.length === 0) {
-            const base = form.action.replace(/\/$/, '') + '/';
-            document.querySelectorAll('form').forEach(item => {
-                const method = item.querySelector('input[name="_method"]')?.value;
-                if (item !== form && method === 'DELETE' && item.action.startsWith(base) && !item.action.endsWith('/force')) {
-                    const id = item.action.slice(base.length).split('/')[0];
-                    if (/^\d+$/.test(id)) {
-                        const box = document.createElement('input');
-                        box.type = 'checkbox'; box.name = 'ids[]'; box.value = id;
-                        box.setAttribute('form', form.id); box.className = 'form-check-input me-2';
-                        box.dataset.bulkItem = name;
-                        item.closest('tr, .card')?.querySelector('td, .card-body')?.prepend(box);
-                        boxes.push(box);
+    const initializeBulkForms=()=>{
+        document.querySelectorAll('[data-bulk-form]').forEach(form => {
+            if(form.dataset.bulkReady) return;
+            form.dataset.bulkReady='1';
+            const name = form.dataset.bulkForm;
+            let boxes = [...document.querySelectorAll(`[data-bulk-item="${name}"]`)];
+            if (boxes.length === 0) {
+                const base = form.action.replace(/\/$/, '') + '/';
+                document.querySelectorAll('form').forEach(item => {
+                    const method = item.querySelector('input[name="_method"]')?.value;
+                    if (item !== form && method === 'DELETE' && item.action.startsWith(base) && !item.action.endsWith('/force')) {
+                        const id = item.action.slice(base.length).split('/')[0];
+                        if (/^\d+$/.test(id)) {
+                            const box = document.createElement('input');
+                            box.type = 'checkbox'; box.name = 'ids[]'; box.value = id;
+                            box.setAttribute('form', form.id); box.className = 'form-check-input me-2';
+                            box.dataset.bulkItem = name;
+                            item.closest('tr, .card')?.querySelector('td, .card-body')?.prepend(box);
+                            boxes.push(box);
+                        }
                     }
+                });
+            }
+            const all = document.querySelector(`[data-bulk-all="${name}"]`);
+            const button = form.querySelector('[data-bulk-submit]');
+            const update = () => {
+                const count = boxes.filter(box => box.checked).length;
+                if (button) {
+                    button.disabled = count === 0;
+                    button.querySelector('[data-bulk-count]')?.replaceChildren(String(count));
                 }
-            });
-        }
-        const all = document.querySelector(`[data-bulk-all="${name}"]`);
-        const button = form.querySelector('[data-bulk-submit]');
-        const update = () => {
-            const count = boxes.filter(box => box.checked).length;
-            if (button) {
-                button.disabled = count === 0;
-                button.querySelector('[data-bulk-count]')?.replaceChildren(String(count));
-            }
-            if (all) {
-                all.checked = count > 0 && count === boxes.length;
-                all.indeterminate = count > 0 && count < boxes.length;
-            }
-        };
-        all?.addEventListener('change', () => { boxes.forEach(box => box.checked = all.checked); update(); });
-        boxes.forEach(box => box.addEventListener('change', update));
-        update();
-    });
+                if (all) {
+                    all.checked = count > 0 && count === boxes.length;
+                    all.indeterminate = count > 0 && count < boxes.length;
+                }
+            };
+            all?.addEventListener('change', () => { boxes.forEach(box => box.checked = all.checked); update(); });
+            boxes.forEach(box => box.addEventListener('change', update));
+            update();
+        });
+
+    };
+    initializeBulkForms();
+    document.addEventListener('app:content-updated',initializeBulkForms);
 
     const modalElement = document.getElementById('appConfirmModal');
     if (!modalElement || !window.bootstrap) return;

@@ -264,7 +264,18 @@
                 </ul>
             </div>
         </header>
-        <main class="content">
+        @php
+            $softPage = request()->routeIs(
+                'language-students.index','language-students.create','language-students.edit','language-students.show',
+                'language-leads.index','language-leads.create','language-leads.edit','language-leads.show',
+                'language-collaborators.index','language-collaborators.create','language-collaborators.edit','language-collaborators.show',
+                'language-discounts.index','language-discounts.create','language-discounts.edit',
+                'language-programs.index','language-programs.create','language-programs.edit',
+                'language-classes.index','language-classes.create','language-classes.edit',
+                'language-center-courses.index','language-center-courses.create','language-center-courses.edit'
+            );
+        @endphp
+        <main class="content" @if($softPage) data-soft-page @endif>
             @yield('content')
         </main>
         <footer class="app-footer">{!! $systemCopyright !!}</footer>
@@ -289,7 +300,7 @@
 
 <div class="page-loading-overlay" data-page-loading aria-hidden="true" aria-live="polite"><div class="page-loading-card"><span class="page-loading-spinner" aria-hidden="true"></span><span>Đang tải dữ liệu...</span></div></div>
 <script src="{{ asset('assets/vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
-<script src="{{ asset('js/app.js') }}"></script>
+<script src="{{ asset('js/app.js') }}?v={{filemtime(public_path('js/app.js'))}}"></script>
 <script src="{{ asset('js/time-24h.js') }}?v={{ filemtime(public_path('js/time-24h.js')) }}"></script>
 <script src="{{ asset('js/list-selection.js') }}?v={{ filemtime(public_path('js/list-selection.js')) }}"></script>
 <script src="{{ asset('js/page-loading.js') }}?v={{ filemtime(public_path('js/page-loading.js')) }}"></script>
@@ -299,9 +310,14 @@
 <script src="{{ asset('js/auto-dismiss-alerts.js') }}?v={{ filemtime(public_path('js/auto-dismiss-alerts.js')) }}"></script>
 <script src="{{ asset('js/permissions.js') }}"></script>
 <script src="{{ asset('js/searchable-select.js') }}?v={{ filemtime(public_path('js/searchable-select.js')) }}"></script>
-<script src="{{ asset('js/table-serial-numbers.js') }}"></script>
+<script src="{{ asset('js/table-serial-numbers.js') }}?v={{filemtime(public_path('js/table-serial-numbers.js'))}}"></script>
 <script src="{{ asset('js/icon-buttons.js') }}?v={{ filemtime(public_path('js/icon-buttons.js')) }}"></script>
 <script src="{{ asset('js/work-task-editor.js') }}?v={{ filemtime(public_path('js/work-task-editor.js')) }}"></script>
+@if($softPage)
+<template data-soft-page-scripts>@stack('scripts')</template>
+@else
 @stack('scripts')
+@endif
+<script src="{{asset('js/soft-pages.js')}}?v={{filemtime(public_path('js/soft-pages.js'))}}"></script>
 </body>
 </html>

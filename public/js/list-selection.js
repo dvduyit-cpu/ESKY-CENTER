@@ -1,3 +1,10 @@
+const refreshListAfterDelete = () => {
+    if (window.refreshSoftPage) {
+        document.querySelectorAll('.modal.show').forEach(element => window.bootstrap?.Modal.getInstance(element)?.hide());
+        window.refreshSoftPage();
+    } else window.location.reload();
+};
+
 const showBulkDeleteProgress = total => {
     const modalElement = document.createElement('div');
     modalElement.className = 'modal fade';
@@ -50,7 +57,7 @@ const showBulkDeleteProgress = total => {
         percent.textContent = `${value}%`;
     };
 
-    modalElement.querySelector('[data-delete-progress-reload]').addEventListener('click', () => window.location.reload());
+    modalElement.querySelector('[data-delete-progress-reload]').addEventListener('click', refreshListAfterDelete);
     modalElement.addEventListener('hidden.bs.modal', () => modalElement.remove(), {once: true});
     modal.show();
 
@@ -77,7 +84,7 @@ const showBulkDeleteProgress = total => {
     };
 };
 
-document.addEventListener('DOMContentLoaded', () => {
+for (const readyEvent of ['DOMContentLoaded','app:content-updated']) document.addEventListener(readyEvent, () => {
     const csvCell = value => `"${String(value ?? '').replace(/\s+/g, ' ').trim().replaceAll('"', '""')}"`;
     const downloadCsv = (table, rows) => {
         const headers = [...table.tHead?.rows?.[0]?.cells ?? []]
@@ -95,6 +102,8 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     document.querySelectorAll('.table-modern').forEach((table, tableIndex) => {
+        if(table.dataset.listSelectionReady) return;
+        table.dataset.listSelectionReady='1';
         if (!document.querySelector('.app-pagination')) return;
         const rows = [...table.tBodies].flatMap(body => [...body.rows])
             .filter(row => !row.querySelector('.empty-state'));
@@ -202,7 +211,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     deleteButton.innerHTML = `<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang xóa ${deletedCount}/${selected.length}`;
                 }
                 progress.complete(deletedCount);
-                window.setTimeout(() => window.location.reload(), 700);
+                window.setTimeout(refreshListAfterDelete, 700);
             } catch (error) {
                 progress.fail(deletedCount, error.message);
             }
@@ -211,7 +220,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 
-document.addEventListener('DOMContentLoaded', () => {
+for (const readyEvent of ['DOMContentLoaded','app:content-updated']) document.addEventListener(readyEvent, () => {
     const cards = [...document.querySelectorAll('[data-list-card]')];
     if (!cards.length) return;
     const existingBoxes = cards.map(card => card.querySelector('[data-bulk-item]')).filter(Boolean);
@@ -278,7 +287,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 deleteButton.innerHTML = `<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Đang xóa ${deletedCount}/${list.length}`;
             }
             progress.complete(deletedCount);
-            window.setTimeout(() => window.location.reload(), 700);
+            window.setTimeout(refreshListAfterDelete, 700);
         } catch (error) {
             progress.fail(deletedCount, 'Có công việc không thể xóa hoặc kết nối mạng bị gián đoạn.');
         }
