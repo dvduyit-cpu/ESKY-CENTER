@@ -97,7 +97,7 @@
                 <div class="table-responsive border rounded-3">
                     <table class="table table-modern mb-0"><thead><tr><th>Học viên</th><th>Trạng thái</th><th>Số buổi tham gia toàn khóa</th><th>Ghi chú</th></tr></thead><tbody>
                     @forelse($lesson->attendances as $attendance)
-                        <tr><td><strong>{{$attendance->enrollment?->student?->name}}</strong><div class="small text-muted">{{$attendance->enrollment?->student?->code}}</div></td><td><span class="badge-soft badge-{{$attendanceColors[$attendance->status]??'gray'}}">{{$attendanceStatuses[$attendance->status]??$attendance->status}}</span></td><td>{{$attendanceCounts->get($attendance->language_enrollment_id,0)}} buổi</td><td>{{$attendance->note?:'—'}}</td></tr>
+                        <tr><td><strong>{{$attendance->enrollment?->student?->name}}</strong><div class="small text-muted">{{$attendance->enrollment?->student?->code}}</div></td><td><span class="badge-soft badge-{{$attendanceColors[$attendance->status]??'gray'}}">{{$attendanceStatuses[$attendance->status]??$attendance->status}}</span></td><td title="Số buổi đã tham gia / Tổng số buổi của lớp">{{$attendanceCounts->get($attendance->language_enrollment_id,0)}}/{{$languageClass->expected_sessions?:'—'}} buổi</td><td>{{$attendance->note?:'—'}}</td></tr>
                     @empty
                         <tr><td colspan="4"><div class="empty-state py-4">Buổi học chưa có dữ liệu điểm danh.</div></td></tr>
                     @endforelse

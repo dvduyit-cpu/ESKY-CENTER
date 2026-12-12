@@ -50,12 +50,83 @@ class LanguageGradebookTest extends TestCase
             ->assertSessionHasErrors('score')->assertSessionHasInput('score_id',$score->id);
         $this->assertSame('7.00',$score->fresh()->score);
     }
+    public function test_entering_scores_for_two_students_keeps_both_scores_visible_across_months(): void
+    {
+        $first=$this->addScore();
+        $student=$this->enrollment->student->replicate();
+        $student->code='SECOND-GRADE';
+        $student->save();
+        $second=$this->enrollment->replicate();
+        $second->language_student_id=$student->id;
+        $second->save();
+
+        $this->get(route('teacher-classes.gradebook',[$this->class,'month'=>'2025-11']))->assertOk();
+        $this->post(route('teacher-classes.scores.store',[$this->class,$second]),$this->payload([
+            'modal_enrollment_id'=>$second->id,'test_date'=>'2026-12-12','test_name'=>'Second student test','score'=>8,
+        ]))->assertSessionHasNoErrors()->assertRedirect(route('teacher-classes.gradebook',[$this->class,'month'=>'2026-12']));
+
+        $this->assertDatabaseHas('language_student_scores',['id'=>$first->id,'language_enrollment_id'=>$this->enrollment->id,'score'=>7]);
+        $this->assertSame(1,$this->enrollment->scores()->count());
+        $this->assertSame(1,$second->scores()->count());
+        $this->get(route('teacher-classes.gradebook',[$this->class,'month'=>'2026-12']))->assertOk()
+            ->assertSee('Historical test')->assertSee('Second student test')->assertSee('7.0/10')->assertSee('8.0/10');
+
+        $this->post(route('teacher-classes.scores.store',[$this->class,$second]),$this->payload([
+            'modal_enrollment_id'=>$second->id,'test_date'=>'2025-11-16','test_name'=>'Same month second student','score'=>6,
+        ]))->assertSessionHasNoErrors();
+        $this->get(route('teacher-classes.gradebook',[$this->class,'month'=>'2025-11']))->assertOk()
+            ->assertSee('Historical test')->assertSee('Same month second student')->assertSee('Second student test');
+        $this->assertSame('7.00',$first->fresh()->score);
+    }
     public function test_score_from_another_enrollment_cannot_be_edited(): void
     {
         $score=$this->addScore();
         $student=$this->enrollment->student->replicate(); $student->code='OTHER-GRADE'; $student->save();
         $other=$this->enrollment->replicate(); $other->language_student_id=$student->id; $other->save();
         $this->put(route('teacher-classes.scores.update',[$this->class,$other,$score]),$this->payload())->assertNotFound();
+    }
+    public function test_two_named_students_keep_their_own_scores_after_sequential_entry_and_edit(): void
+    {
+        $this->enrollment->student->update(['name'=>'Học viên thử A']);
+        $student=$this->enrollment->student->replicate();
+        $student->fill(['code'=>'TEST-STUDENT-B','name'=>'Học viên thử B','email'=>'gradebook-b@example.test'])->save();
+        $second=$this->enrollment->replicate();
+        $second->language_student_id=$student->id;
+        $second->save();
+
+        $page=route('teacher-classes.gradebook',[$this->class,'month'=>'2026-12']);
+        $row=function ($response, string $name): string {
+            $document=new \DOMDocument();
+            @$document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent(),LIBXML_NONET);
+            $nodes=(new \DOMXPath($document))->query('//section//table[contains(concat(" ",normalize-space(@class)," ")," align-middle ")]/tbody/tr[td/strong[text()="'.$name.'"]]');
+            $this->assertSame(1,$nodes->length,'Expected exactly one summary row for '.$name);
+            return preg_replace('/\s+/u',' ',$nodes->item(0)->textContent);
+        };
+        $this->get($page)->assertOk()->assertSee('Học viên thử A')->assertSee('Học viên thử B');
+
+        foreach ([[$this->enrollment,7,'Test A'],[$second,8,'Test B']] as [$enrollment,$value,$name]) {
+            $this->post(route('teacher-classes.scores.store',[$this->class,$enrollment]),$this->payload([
+                'test_date'=>'2026-12-10','test_name'=>$name,'score'=>$value,'modal_enrollment_id'=>$enrollment->id,
+            ]))->assertSessionHasNoErrors()->assertRedirect($page);
+            $response=$this->get($page)->assertOk();
+            $this->assertStringContainsString('7.0/10',$row($response,'Học viên thử A'));
+        }
+        $this->assertStringContainsString('8.0/10',$row($response,'Học viên thử B'));
+        $first=$this->enrollment->scores()->sole();
+        $secondScore=$second->scores()->sole();
+        $this->assertSame('7.00',$first->score);
+        $this->assertSame('8.00',$secondScore->score);
+
+        $this->put(route('teacher-classes.scores.update',[$this->class,$second,$secondScore]),$this->payload([
+            'test_date'=>'2026-12-10','test_name'=>'Test B edited','score'=>9,'modal_enrollment_id'=>$second->id,
+        ]))->assertSessionHasNoErrors()->assertRedirect($page);
+        $response=$this->get($page)->assertOk();
+        $this->assertStringContainsString('7.0/10',$row($response,'Học viên thử A'));
+        $this->assertStringContainsString('9.0/10',$row($response,'Học viên thử B'));
+        $this->assertSame('7.00',$first->fresh()->score);
+        $this->assertSame('9.00',$secondScore->fresh()->score);
+        $this->assertSame(1,$this->enrollment->scores()->count());
+        $this->assertSame(1,$second->scores()->count());
     }
     public function test_attendance_totals_count_present_and_late_across_months_only(): void
     {
@@ -65,7 +136,7 @@ class LanguageGradebookTest extends TestCase
         }
         $this->get(route('teacher-classes.gradebook',[$this->class,'month'=>'2026-12']))->assertOk()
             ->assertViewHas('attendanceCounts',fn($counts)=>$counts->get($this->enrollment->id)===2)
-            ->assertSee('2 buổi')->assertSee('Số buổi tham gia toàn khóa');
+            ->assertSee('2/12 buổi')->assertSee('Số buổi tham gia toàn khóa');
     }
     private function createAdminUser(string $email): User
     {

@@ -166,7 +166,7 @@ class LanguageClassController extends Controller
     {
         $this->authorizeTeachingClass($request,$languageClass);
         $month=$request->date('month')?->startOfMonth()?:now()->startOfMonth();
-        $languageClass->load(['program','level','teacher','enrollments'=>fn($q)=>$q->where('status','!=','dropped')->with(['student','monthlyProgress'=>fn($p)=>$p->whereDate('month',$month),'scores'=>fn($s)=>$s->whereYear('test_date',$month->year)->whereMonth('test_date',$month->month)->orderBy('test_date')])->orderBy('enrolled_at')]);
+        $languageClass->load(['program','level','teacher','enrollments'=>fn($q)=>$q->where('status','!=','dropped')->with(['student','monthlyProgress'=>fn($p)=>$p->whereDate('month',$month),'scores'=>fn($s)=>$s->orderBy('test_date')->orderBy('id')])->orderBy('enrolled_at')]);
         $lessons=$languageClass->lessons()->with(['teacher','attendances.enrollment.student'])->orderByDesc('lesson_date')->orderByDesc('start_time')->get();
         $attendanceCounts=$lessons->whereNotNull('attendance_marked_at')->flatMap->attendances->whereIn('status',['present','late'])->countBy('language_enrollment_id');
         $selectedLesson=$request->filled('lesson')?$languageClass->lessons()->with('attendances')->findOrFail($request->integer('lesson')):null;

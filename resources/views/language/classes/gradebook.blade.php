@@ -7,7 +7,7 @@
 $statusLabels=['studying'=>'Đang học','paused'=>'Tạm nghỉ','reserved'=>'Bảo lưu','completed'=>'Hoàn thành','dropped'=>'Thôi học'];
 $scoreTypes=['regular'=>'Thường xuyên','midterm'=>'Giữa kỳ','final'=>'Cuối kỳ','oral'=>'Vấn đáp','other'=>'Khác'];
 $activeCount=$languageClass->enrollments->where('status','studying')->count();
-$monthScores=$languageClass->enrollments->flatMap->scores;
+$monthScores=$languageClass->enrollments->flatMap->scores->filter(fn($score)=>$score->test_date->format('Y-m')===$month->format('Y-m'));
 $monthAverage=$monthScores->count()?$monthScores->avg(fn($score)=>(float)$score->score/(float)$score->max_score*10):null;
 @endphp
 
@@ -167,13 +167,16 @@ document.addEventListener('DOMContentLoaded',()=>{
                             <th>Trạng thái</th>
                             <th>Số buổi tham gia</th>
                             <th>Điểm tháng</th>
+                            <th>Điểm toàn khóa</th>
                             <th>Nhận xét nhanh</th>
                             <th class="text-end">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
                     @forelse($languageClass->enrollments as $enrollment)
-                        @php($studentScores=$enrollment->scores)
+                        @php($allStudentScores=$enrollment->scores)
+                        @php($studentScores=$allStudentScores->filter(fn($score)=>$score->test_date->format('Y-m')===$month->format('Y-m')))
+                        @php($overallAverage=$allStudentScores->count()?$allStudentScores->avg(fn($score)=>(float)$score->score/(float)$score->max_score*10):null)
                         @php($studentAverage=$studentScores->count()?$studentScores->avg(fn($score)=>(float)$score->score/(float)$score->max_score*10):null)
                         @php($latestScoreNote=$studentScores->sortByDesc('test_date')->first()?->note)
                         <tr>
@@ -182,10 +185,14 @@ document.addEventListener('DOMContentLoaded',()=>{
                                 <div class="small text-muted">{{$enrollment->student?->code}} · Vào lớp {{$enrollment->enrolled_at?->format('d/m/Y')}}</div>
                             </td>
                             <td><span class="badge-soft badge-info">{{$statusLabels[$enrollment->status]??$enrollment->status}}</span></td>
-                            <td>{{ $attendanceCounts->get($enrollment->id,0) }} buổi</td>
+                            <td title="Số buổi đã tham gia / Tổng số buổi của lớp">{{$attendanceCounts->get($enrollment->id,0)}}/{{$languageClass->expected_sessions?:'—'}} buổi</td>
                             <td>
-                                <strong>{{$studentAverage!==null?number_format($studentAverage,1).'/10':'Chưa có điểm'}}</strong>
+                                <strong>{{$studentAverage!==null?number_format($studentAverage,1).'/10':'Chưa có điểm tháng này'}}</strong>
                                 <div class="small text-muted">{{$studentScores->count()}} bài trong tháng</div>
+                            </td>
+                            <td>
+                                <strong>{{$overallAverage!==null?number_format($overallAverage,1).'/10':'Chưa có điểm'}}</strong>
+                                <div class="small text-muted">{{$allStudentScores->count()}} bài toàn khóa</div>
                             </td>
                             <td class="text-muted">{{\Illuminate\Support\Str::limit($latestScoreNote?:'Chưa có nhận xét',70)}}</td>
                             <td class="text-end text-nowrap">
@@ -198,7 +205,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6"><div class="empty-state">Lớp chưa có học viên.</div></td></tr>
+                        <tr><td colspan="7"><div class="empty-state">Lớp chưa có học viên.</div></td></tr>
                     @endforelse
                     </tbody>
                 </table>
@@ -227,7 +234,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                     <div class="row g-4">
                         <div class="col-xl-8">
                             <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
-                                <h6 class="mb-0 fw-bold">Danh sách điểm tháng {{$month->format('m/Y')}}</h6>
+                                <h6 class="mb-0 fw-bold">Lịch sử điểm toàn khóa</h6>
                                 <span class="badge-soft badge-info">{{$studentScores->count()}} bài · {{$studentAverage!==null?number_format($studentAverage,1).'/10':'Chưa có điểm'}}</span>
                             </div>
                             <div class="table-responsive border rounded-3">
@@ -252,7 +259,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                                             </td>
                                         </tr>
                                     @empty
-                                        <tr><td colspan="6"><div class="empty-state py-4">Chưa có điểm trong tháng này.</div></td></tr>
+                                        <tr><td colspan="6"><div class="empty-state py-4">Chưa có điểm kiểm tra.</div></td></tr>
                                     @endforelse
                                     </tbody>
                                 </table>
