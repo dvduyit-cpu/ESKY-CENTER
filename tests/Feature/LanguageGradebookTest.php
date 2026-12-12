@@ -97,6 +97,28 @@ class LanguageGradebookTest extends TestCase
         $response=$this->get($page)->assertOk()->assertSee('Chưa có điểm kiểm tra.');
         $this->assertStringContainsString('const requestedModal="scoreModal'.$this->enrollment->id.'";',$response->getContent());
     }
+    public function test_ajax_score_actions_return_json_and_preserve_other_students_scores(): void
+    {
+        $first=$this->addScore();
+        $student=$this->enrollment->student->replicate();
+        $student->code='AJAX-SECOND'; $student->save();
+        $second=$this->enrollment->replicate();
+        $second->language_student_id=$student->id; $second->save();
+        $this->postJson(route('teacher-classes.scores.store',[$this->class,$second]),$this->payload(['score'=>8]))
+            ->assertOk()->assertJsonStructure(['message']);
+        $score=$second->scores()->sole();
+        $url=route('teacher-classes.scores.update',[$this->class,$second,$score]);
+        $this->putJson($url,$this->payload(['score'=>11]))->assertUnprocessable()->assertJsonValidationErrors('score');
+        $this->assertSame('8.00',$score->fresh()->score);
+        $this->putJson($url,$this->payload(['score'=>9]))->assertOk()->assertJsonStructure(['message']);
+        $this->assertSame('9.00',$score->fresh()->score);
+        $this->deleteJson(route('teacher-classes.scores.destroy',[$this->class,$second,$score]),['return_month'=>'2026-12'])
+            ->assertOk()->assertJsonStructure(['message'])->assertSessionMissing('score_enrollment_id');
+        $this->assertDatabaseMissing('language_student_scores',['id'=>$score->id]);
+        $this->assertSame('7.00',$first->fresh()->score);
+        $this->postJson(route('teacher-classes.scores.store',[$this->class,$second]),$this->payload(['test_date'=>'invalid']))
+            ->assertUnprocessable()->assertJsonValidationErrors('test_date');
+    }
     public function test_score_from_another_enrollment_cannot_be_edited(): void
     {
         $score=$this->addScore();

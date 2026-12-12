@@ -5,7 +5,8 @@ const vm = require('node:vm');
 
 function setup(previous = null) {
     const source = fs.readFileSync('resources/views/language/classes/gradebook.blade.php', 'utf8');
-    let script = source.slice(source.lastIndexOf('<script>') + 8, source.lastIndexOf('</script>'));
+    const start=source.lastIndexOf('<script>') + 8;
+    let script = source.slice(start, source.indexOf('</script>',start));
     script = script.replace(/@json\(old\('score_id'\)\)/g, JSON.stringify(previous?.score_id ?? null))
         .replace(/@json\(old\(\)\)/g, JSON.stringify(previous ?? {}))
         .replace(/const requestedModal=.*;/, 'const requestedModal=null;');
@@ -18,7 +19,7 @@ function setup(previous = null) {
     const create = { closest: () => form, addEventListener(event, callback) { this.click = callback; } };
     const document = { querySelector: () => form,
         querySelectorAll: selector => selector === '[data-edit-score]' ? [edit] : [create],
-        addEventListener(event, callback) { callback(); } };
+        addEventListener(event, callback) { if(event==='DOMContentLoaded') callback(); } };
     vm.runInNewContext(script, { document });
     return { form, edit, create, submit, score };
 }

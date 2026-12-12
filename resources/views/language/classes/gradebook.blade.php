@@ -88,7 +88,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     <div class="gradebook-teacher"><span>Giáo viên phụ trách</span><strong>{{$languageClass->teacher?->name?:'Chưa phân công'}}</strong></div>
 </div>
 
-<div class="row g-3 mb-4">
+<div class="row g-3 mb-4" data-score-stats>
     <div class="col-6 col-xl-3"><div class="gradebook-stat"><i class="bi bi-people-fill text-primary"></i><div><span>Đang học</span><strong>{{$activeCount}}</strong></div></div></div>
     <div class="col-6 col-xl-3"><div class="gradebook-stat"><i class="bi bi-journal-check text-success"></i><div><span>Bài kiểm tra tháng</span><strong>{{$monthScores->count()}}</strong></div></div></div>
     <div class="col-6 col-xl-3"><div class="gradebook-stat"><i class="bi bi-star-fill text-warning"></i><div><span>Điểm TB tháng</span><strong>{{$monthAverage!==null?number_format($monthAverage,1):'—'}}</strong></div></div></div>
@@ -179,7 +179,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                         @php($overallAverage=$allStudentScores->count()?$allStudentScores->avg(fn($score)=>(float)$score->score/(float)$score->max_score*10):null)
                         @php($studentAverage=$studentScores->count()?$studentScores->avg(fn($score)=>(float)$score->score/(float)$score->max_score*10):null)
                         @php($latestScoreNote=$studentScores->sortByDesc('test_date')->first()?->note)
-                        <tr>
+                        <tr data-score-summary="{{$enrollment->id}}">
                             <td>
                                 <strong>{{$enrollment->student?->name}}</strong>
                                 <div class="small text-muted">{{$enrollment->student?->code}} · Vào lớp {{$enrollment->enrolled_at?->format('d/m/Y')}}</div>
@@ -232,7 +232,7 @@ document.addEventListener('DOMContentLoaded',()=>{
                 </div>
                 <div class="modal-body p-4">
                     <div class="row g-4">
-                        <div class="col-xl-8">
+                        <div class="col-xl-8" data-score-history>
                             <div class="d-flex justify-content-between align-items-center gap-2 mb-3">
                                 <h6 class="mb-0 fw-bold">Lịch sử điểm toàn khóa</h6>
                                 <span class="badge-soft badge-info">{{$studentScores->count()}} bài · {{$studentAverage!==null?number_format($studentAverage,1).'/10':'Chưa có điểm'}}</span>
@@ -372,6 +372,7 @@ document.addEventListener('DOMContentLoaded',()=>{
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded',()=>{
+    const boundScoreButtons=new WeakSet();
     function editScore(button, values) {
         const form=document.querySelector('#scoreModal'+button.dataset.enrollment+' [data-score-form]');
         form.action=button.dataset.url;
@@ -380,12 +381,24 @@ document.addEventListener('DOMContentLoaded',()=>{
         ['test_date','test_type','test_name','score','max_score','note'].forEach(name=>form.elements[name].value=name==='test_date'?values[name].slice(0,10):(values[name]??''));
         form.querySelector('button:not([type])').textContent='Lưu chỉnh sửa';
     }
-    document.querySelectorAll('[data-edit-score]').forEach(button=>button.addEventListener('click',()=>editScore(button,JSON.parse(button.dataset.score))));
-    document.querySelectorAll('[data-new-score]').forEach(button=>button.addEventListener('click',()=>{
+    function bindScoreButtons(){
+    document.querySelectorAll('[data-edit-score]').forEach(button=>{
+        if(boundScoreButtons.has(button)) return;
+        boundScoreButtons.add(button);
+        button.addEventListener('click',()=>editScore(button,JSON.parse(button.dataset.score)));
+    });
+    document.querySelectorAll('[data-new-score]').forEach(button=>{
+        if(boundScoreButtons.has(button)) return;
+        boundScoreButtons.add(button);
+        button.addEventListener('click',()=>{
         const form=button.closest('form'); form.reset(); form.action=form.dataset.createUrl;
         form.elements._method.value='POST'; form.elements.score_id.value='';
         form.querySelector('button:not([type])').textContent='Lưu điểm kiểm tra';
-    }));
+        });
+    });
+    }
+    bindScoreButtons();
+    document.addEventListener('gradebook:scores-updated',bindScoreButtons);
     const previousScore=@json(old('score_id'));
     if(previousScore){
         const match=Array.from(document.querySelectorAll('[data-edit-score]')).find(item=>String(JSON.parse(item.dataset.score).id)===String(previousScore));
@@ -397,4 +410,5 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
 });
 </script>
+<script src="{{asset('js/gradebook-scores.js')}}?v={{filemtime(public_path('js/gradebook-scores.js'))}}"></script>
 @endpush

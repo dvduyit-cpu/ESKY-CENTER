@@ -402,33 +402,40 @@ class LanguageClassController extends Controller
         return back()->with('success','Đã lưu quá trình học theo tháng.');
     }
 
-    public function storeScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment): RedirectResponse
+    public function storeScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $this->authorizeTeachingClass($request,$languageClass);
         abort_unless($enrollment->language_class_id===$languageClass->id,404);
         $data=$request->validate(['test_date'=>'required|date','test_name'=>'required|max:255','test_type'=>['required',Rule::in(['regular','midterm','final','oral','other'])],'score'=>'required|numeric|min:0','max_score'=>'required|numeric|gt:0','note'=>'nullable|max:2000']);
-        if((float)$data['score']>(float)$data['max_score'])return back()->withErrors(['score'=>'Điểm không được lớn hơn điểm tối đa.'])->withInput();
+        if((float)$data['score']>(float)$data['max_score']){
+            throw \Illuminate\Validation\ValidationException::withMessages(['score'=>'Điểm không được lớn hơn điểm tối đa.']);
+        }
         $enrollment->scores()->create($data+['teacher_user_id'=>$request->user()->id]);
+        if($request->expectsJson()) return response()->json(['message'=>'Đã thêm điểm kiểm tra.']);
         return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>substr($data['test_date'],0,7)])->with('success','Đã thêm điểm kiểm tra.');
     }
 
-    public function updateScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse
+    public function updateScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $this->authorizeTeachingClass($request,$languageClass);
         abort_unless($enrollment->language_class_id===$languageClass->id&&$score->language_enrollment_id===$enrollment->id,404);
         $data=$request->validate(['test_date'=>'required|date','test_name'=>'required|max:255','test_type'=>['required',Rule::in(['regular','midterm','final','oral','other'])],'score'=>'required|numeric|min:0','max_score'=>'required|numeric|gt:0','note'=>'nullable|max:2000']);
-        if((float)$data['score']>(float)$data['max_score'])return back()->withErrors(['score'=>'Điểm không được lớn hơn điểm tối đa.'])->withInput();
+        if((float)$data['score']>(float)$data['max_score']){
+            throw \Illuminate\Validation\ValidationException::withMessages(['score'=>'Điểm không được lớn hơn điểm tối đa.']);
+        }
         $score->update($data);
+        if($request->expectsJson()) return response()->json(['message'=>'Đã cập nhật điểm kiểm tra.']);
         return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>substr($data['test_date'],0,7)])->with('success','Đã cập nhật điểm kiểm tra.');
     }
 
-    public function destroyScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse
+    public function destroyScore(Request $request, LanguageClass $languageClass, LanguageEnrollment $enrollment, LanguageStudentScore $score): RedirectResponse|\Illuminate\Http\JsonResponse
     {
         $this->authorizeTeachingClass($request,$languageClass);
         abort_unless($enrollment->language_class_id===$languageClass->id&&$score->language_enrollment_id===$enrollment->id,404);
         $data=$request->validate(['return_month'=>'nullable|date_format:Y-m']);
         $month=$data['return_month']??$score->test_date->format('Y-m');
         $score->delete();
+        if($request->expectsJson()) return response()->json(['message'=>'Đã xóa điểm kiểm tra.']);
         return redirect()->route('teacher-classes.gradebook',[$languageClass,'month'=>$month])
             ->with('success','Đã xóa điểm kiểm tra.')
             ->with('score_enrollment_id',$enrollment->id);

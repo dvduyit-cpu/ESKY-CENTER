@@ -69,6 +69,8 @@
         document.querySelectorAll('table.table-modern').forEach(addSerialNumbers);
     }
 
+    document.addEventListener('gradebook:scores-updated', initialize);
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initialize);
     } else {
